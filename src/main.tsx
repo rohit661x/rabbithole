@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { loadFeatured, loadNodes, loadRecent, loadRun, type Node, openLab, type Run, supabase } from "./data";
+import { loadFeatured, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
@@ -15,15 +15,15 @@ function useReplay(run: Run | null, nodes: Node[], on: boolean) {
   useEffect(() => {
     if (!on || !run || !nodes.length) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setT(1); return; }
-    const began = performance.now(), PLAY = 15000, REST = 10000;
-    const id = setInterval(() => setT(Math.min(1, ((performance.now() - began) % (PLAY + REST)) / PLAY)), 120);
+    const began = performance.now(), PLAY = 15000;
+    const id = setInterval(() => setT(Math.min(1, (performance.now() - began) / PLAY)), 120); // play once, then rest on the result
     return () => clearInterval(id);
   }, [on, run?.id, nodes.length]);
   const order = useMemo(() => [...new Set(nodes.flatMap((n) => [ms(n.created_at), n.finished_at ? ms(n.finished_at) : 0]))].filter(Boolean).sort((a, b) => a - b), [nodes]);
   const now = order[Math.min(order.length - 1, Math.floor(t * order.length))] ?? 0;
   const seen = useMemo(() => !on ? nodes : nodes.filter((n) => ms(n.created_at) <= now).map((n) =>
     n.finished_at && ms(n.finished_at) <= now ? n
-    : { ...n, status: nodes.some((k) => k.parent_id === n.id && k.role !== "tool" && ms(k.created_at) <= now) ? "waiting" as const : "running" as const }), [nodes, now, on]);
+    : { ...n, output: null, status: nodes.some((k) => k.parent_id === n.id && k.role !== "tool" && ms(k.created_at) <= now) ? "waiting" as const : "running" as const }), [nodes, now, on]);
   return { seen, finished: !on ? run?.status !== "running" : t >= 1 };
 }
 
@@ -73,12 +73,13 @@ function App() {
     let timer = 0;
     const tick = async () => { const r = await pull(id); if (!off && (r?.status === "running" || r?.status === "draft")) timer = window.setTimeout(tick, 4000); };
     tick();
+    const care = setInterval(() => { if (!document.hidden) nudge(); }, 45000);
     const ch = supabase.channel(`dig-${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "nodes", filter: `run_id=eq.${id}` }, ({ new: n }) =>
         setNodes((all) => { const x = n as Node; return all.some((o) => o.id === x.id) ? all.map((o) => (o.id === x.id ? x : o)) : [...all, x]; }))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "runs", filter: `id=eq.${id}` }, ({ new: r }) => setRun(r as Run))
       .subscribe();
-    return () => { off = true; clearTimeout(timer); supabase.removeChannel(ch); };
+    return () => { off = true; clearTimeout(timer); clearInterval(care); supabase.removeChannel(ch); };
   }, [id]);
 
   // Everyone's digs, live, and who else is here.
@@ -121,7 +122,7 @@ function App() {
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
         {!draft && !spec && recent.length > 0 && <div className="field">
           <h2>Labs from the room</h2>
-          <ul>{recent.map((r) => <li key={r.id}><button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}><span>{r.lab?.question ?? r.question}</span><em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : r.status === "survived" ? "Found one" : "None passed"}</em></button></li>)}</ul>
+          <ul>{recent.map((r) => <li key={r.id}><button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}><span>{r.question}</span><em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : r.status === "survived" ? "Idea passed" : "None passed"}</em></button></li>)}</ul>
         </div>}
       </section>
       <section className="under">

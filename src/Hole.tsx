@@ -68,7 +68,7 @@ function Agent({ p, open, onOpen }: { p: Placed; open: boolean; onOpen: () => vo
       <span className="name">{n.title}</span>
       <span className="doing">{state(n)}</span>
       {n.role === "skeptic" && !!n.output?.checks?.length && <span className="marks" aria-label={`${n.output.checks.filter((c) => c.pass).length} of ${n.output.checks.length} checks passed`}>{n.output.checks.map((c) => <i key={c.name} className={c.pass ? "pass" : "fail"} />)}</span>}
-      {n.role !== "skeptic" && p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} papers read`}</span>}
+      {n.role !== "skeptic" && p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} ${papers === 1 ? "paper" : "papers"} read`}</span>}
     </button>
   );
 }
@@ -87,7 +87,7 @@ function Detail({ n, tools, onClose }: { n: Node; tools: Node[]; onClose: () => 
       {o?.candidates?.map((c) => <div key={c.name}><h4>{c.name}</h4><p>{c.claim}</p></div>)}
       {!!o?.lessons?.length && <><h4>What it learned from failing</h4><ul>{o.lessons.map((l) => <li key={l}>{l}</li>)}</ul></>}
       {!!o?.checks?.length && <Checks list={o.checks} />}
-      {o?.reason && <><h4>{n.status === "killed" ? "The reviewer's verdict" : "The reviewer's verdict"}</h4><p>{o.reason}</p></>}
+      {o?.reason && <><h4>The reviewer's verdict</h4><p>{o.reason}</p></>}
       {o?.error && <p>{o.error}</p>}
       {tools.map((t) => (
         <div key={t.id}><h4>{t.title}: “{t.brief}”</h4><ul>{t.output?.papers?.slice(0, 5).map((p) => <li key={p.url}><Paper p={p} /></li>)}</ul></div>
@@ -102,6 +102,7 @@ const Checks = ({ list }: { list: { name: string; pass: boolean; note: string }[
 
 function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => void }) {
   const won = run.status === "survived";
+  const [copied, setCopied] = useState(false);
   return (
     <article className={`finding ${won ? "won" : ""}`}>
       <p className="stamp">{won ? `Passed all ${f.checks?.length ?? 0} checks${(f.tried ?? 0) > 1 ? `, after ${f.tried} ideas in ${f.cycle} ${f.cycle === 1 ? "cycle" : "cycles"}` : ""}` : "Nothing passed every check. This came closest."}</p>
@@ -115,9 +116,9 @@ function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => v
           {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
         </section>
       </div>
-      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : `failed. ${r.reason}`}</li>)}</ul></div>}
+      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : r.failed?.length ? `failed: ${r.failed.join(", ").toLowerCase()}.` : "failed review."}</li>)}</ul></div>}
       <p className="fine">{won ? "A hypothesis worth testing, not a proven result. The agents read abstracts, so check the papers before you build on it." : "Research often ends here. Launch the area again and the lab will try a different route."}</p>
-      <button className="share" onClick={onShow}>Copy link to this lab</button>
+      <button className="share" onClick={() => { onShow(); setCopied(true); }}>{copied ? "Link copied" : "Copy link to this lab"}</button>
     </article>
   );
 }

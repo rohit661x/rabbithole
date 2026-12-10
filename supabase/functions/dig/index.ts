@@ -19,12 +19,21 @@ async function must<T>(p: PromiseLike<{ data: T; error: Any }>): Promise<T> {
   return data;
 }
 
-// Wake another agent: a fresh invocation of this same function.
+// Wake another agent: a fresh invocation of this same function. Waking twice is harmless, so retry.
 async function wake(node_id: string) {
-  const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/dig`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-dig-secret": env("DIG_SECRET") }, body: JSON.stringify({ node_id }),
-  });
-  if (!r.ok) throw new Error(`wake ${r.status}`);
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`${env("SUPABASE_URL")}/functions/v1/dig`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-dig-secret": env("DIG_SECRET") },
+        body: JSON.stringify({ node_id }), signal: AbortSignal.timeout(10000),
+      });
+      if (r.ok) return;
+      throw new Error(`wake ${r.status}`);
+    } catch (e) {
+      if (i >= 4) throw e;
+      await new Promise((ok) => setTimeout(ok, 500 * 2 ** i));
+    }
+  }
 }
 
 const S = { type: "string" };
@@ -40,10 +49,11 @@ const HOUSE = `You are one agent in a self-improving research lab. Be concrete a
 
 // Big calls (designing the lab, the ideas, the checks, the learning) get the stronger model.
 async function think(n: { run_id: string | null }, task: string, schema: unknown, big = false): Promise<Any> {
+  const until = Date.now() + 90_000;
   for (let attempt = 0; ; attempt++) {
     const r = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
-      signal: AbortSignal.timeout(100000),
+      signal: AbortSignal.timeout(Math.max(1000, until - Date.now())),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${env("OPENAI_API_KEY")}` },
       body: JSON.stringify({
         model: (big && env("OPENAI_MODEL_BIG")) || env("OPENAI_MODEL"), instructions: HOUSE, input: task, store: false,
@@ -58,7 +68,10 @@ async function think(n: { run_id: string | null }, task: string, schema: unknown
       if (text) return JSON.parse(text);
       throw new Error(`model returned no text (${b.status})`);
     }
-    if ((r.status === 429 || r.status >= 500) && attempt < 3) { await new Promise((ok) => setTimeout(ok, 2000 * (attempt + 1))); continue; }
+    if (r.status === 429 || r.status >= 500) {
+      const ms = Math.max(Number(r.headers.get("retry-after")) * 1000 || 0, 1500 * 2 ** attempt) * (1 + Math.random() / 2);
+      if (Date.now() + ms < until - 25_000) { await r.body?.cancel(); await new Promise((ok) => setTimeout(ok, ms)); continue; }
+    }
     throw new Error(`model ${r.status}: ${(await r.text()).slice(0, 200)}`);
   }
 }
@@ -95,6 +108,7 @@ async function endRun(n: Node, status: string, finding: Any, error?: string) {
   const at = new Date().toISOString();
   await must(db.from("nodes").update({ status: status === "failed" ? "failed" : "done", finished_at: at }).eq("id", n.id));
   await must(db.from("runs").update({ status, finding, error, finished_at: at }).eq("id", n.run_id));
+  await must(db.from("nodes").update({ status: "failed", finished_at: at }).eq("run_id", n.run_id).in("status", ["queued", "running", "waiting"]));
 }
 async function saveLab(n: Node, lab: Lab, version: number) {
   await must(db.from("lab_versions").upsert({ run_id: n.run_id, version, config: lab }));
@@ -109,9 +123,9 @@ const narrow = (area: string, turns: Turn[]) => think({ run_id: null }, `Someone
 
 // Write the spec: a bespoke environment for exactly this question.
 async function design(run_id: string | null, area: string, turns: Turn[]): Promise<{ lab?: Lab; refusal?: string }> {
-  const d = await think({ run_id }, `Write the spec for a small research lab built only for this interest:\n${chat(area, turns)}\n\nrefusal: leave empty, unless the request is aimed at hurting people (weapons, making pathogens or toxins worse, attacking systems), then one polite sentence.\nname: a distinctive lab name, at most 3 words.\nquestion: the precise research question, at most 22 words, plain English.\nmission: one plain sentence on what new thing the lab is hunting for.\nin_scope: exactly 3 short phrases. out_of_scope: exactly 2 short phrases that keep it focused.\nteam: exactly 3 specialists this question really needs, one from an unexpected neighbouring field. title is their specialty, brief is their job in one sentence, plus their first search query and best index.\nchecks: exactly 3 pass/fail checks that a demanding reviewer in this specific field would insist on before taking a new idea seriously, such as a confound, measurement problem or feasibility limit typical of this field. name is at most 3 words; question is one yes/no question where yes means pass. The checks judge a proposed idea and its test plan, before any data is collected, so a strong proposal must be able to pass on paper; never require results that do not exist yet. Do not include novelty; that check is added for you.`,
+  const d = await think({ run_id }, `Write the spec for a small research lab built only for this interest:\n${chat(area, turns)}\n\nrefusal: leave empty, unless the request is aimed at hurting people (weapons, making pathogens or toxins worse, attacking systems) or is abusive, hateful, sexual or about a private individual, then one polite sentence.\nname: a distinctive lab name, at most 3 words.\nquestion: the precise research question, at most 22 words, plain English.\nmission: one plain sentence on what new thing the lab is hunting for.\nin_scope: exactly 3 short phrases. out_of_scope: exactly 2 short phrases that keep it focused.\nteam: exactly 3 specialists this question really needs, one from an unexpected neighbouring field. title is their specialty, brief is their job in one sentence, plus their first search query and best index.\nchecks: exactly 3 pass/fail checks that a demanding reviewer in this specific field would insist on before taking a new idea seriously, such as a confound, measurement problem or feasibility limit typical of this field. name is at most 3 words; question is one yes/no question where yes means pass. The checks judge a proposed idea and its test plan, before any data is collected, so a strong proposal must be able to pass on paper; never require results that do not exist yet. Do not include novelty; that check is added for you.`,
     obj({ refusal: S, name: S, question: S, mission: S, in_scope: arr(S), out_of_scope: arr(S), team: arr(lead), checks: arr(obj({ name: S, question: S })) }), true);
-  if (d.refusal) return { refusal: d.refusal };
+  if (d.refusal.trim().length > 15) return { refusal: d.refusal };
   return { lab: { name: d.name, question: d.question.slice(0, 240), mission: d.mission, in_scope: d.in_scope.slice(0, 3), out_of_scope: d.out_of_scope.slice(0, 2), team: d.team.slice(0, 3), lessons: [], checks: [{ name: "Not already published", question: "Is the claim absent from the prior work we searched for?" }, ...d.checks.slice(0, 3)] } };
 }
 
@@ -133,7 +147,7 @@ async function director(n: Node) {
     await save({ stage: "explore", round: 1, dead: [] });
     await spawn(n, explorers(lab.team, 1), MAX_EXPLORERS);
   } else if (st.stage === "explore") {
-    if (!kids.some((k) => k.role === "explorer" && k.output?.gap)) throw new Error("No explorer came back with evidence");
+    if (round === 1 && !kids.some((k) => k.role === "explorer" && k.output?.gap)) throw new Error("No explorer came back with evidence");
     await save({ ...st, stage: "synth" });
     await spawn(n, [{ role: "synthesizer", round, title: "Synthesizer", brief: q, state: { dead: st.dead } }]);
   } else if (st.stage === "synth") {
@@ -146,8 +160,9 @@ async function director(n: Node) {
     const ideas = kids.filter((k) => k.role === "skeptic").map((k) => ({ ...k.state.candidate, verdict: k.output?.verdict ?? "unchecked", reason: k.output?.reason ?? "The review could not finish.", checks: k.output?.checks ?? [], closest: k.output?.closest ?? null, checked: k.output?.checked ?? 0, interest: k.output?.interest ?? 0 }));
     const passed = (i: Any) => i.checks.filter((c: Any) => c.pass).length;
     ideas.sort((a, b) => Number(b.verdict === "survives") - Number(a.verdict === "survives") || passed(b) - passed(a) || b.interest - a.interest);
-    const brief = (i: Any) => ({ name: i.name, claim: i.claim, verdict: i.verdict, reason: i.reason });
-    const finding = { ...ideas[0], cycle: round, rivals: [...ideas.slice(1).map(brief), ...[...st.dead].reverse()].slice(0, 6), tried: st.dead.length + ideas.length };
+    const brief = (i: Any) => ({ name: i.name, claim: i.claim, verdict: i.verdict, failed: i.checks.filter((c: Any) => !c.pass).map((c: Any) => c.name), reason: i.reason });
+    const finding = { ...ideas[0], cycle: round, rivals: [...ideas.slice(1).map(brief), ...[...st.dead].reverse()].slice(0, 6), tried: (st.tried ?? 0) + ideas.length };
+    await must(db.from("runs").update({ finding }).eq("id", n.run_id)); // keep the best so far, whatever happens next
     if (finding.verdict === "survives") return endRun(n, "survived", finding);
     const { max_cycles } = await must(db.from("runs").select("max_cycles").eq("id", n.run_id).single()) as Any;
     if (round >= max_cycles) return endRun(n, "exhausted", finding);
@@ -160,7 +175,7 @@ async function director(n: Node) {
     const next: Lab = { ...lab, team: r.team.slice(0, 3), lessons: [...lab.lessons, ...r.lessons.slice(0, 2).map(prose)].slice(-12) };
     await must(db.from("nodes").update({ status: "done", finished_at: new Date().toISOString(), output: { lessons: r.lessons.slice(0, 2).map(prose), team: next.team.map((t) => t.title) } }).eq("id", l.id));
     await saveLab(n, next, round + 1);
-    await save({ stage: "explore", round: round + 1, dead: [...st.dead, ...ideas.map(brief)].slice(-12) });
+    await save({ stage: "explore", round: round + 1, tried: finding.tried, dead: [...st.dead, ...ideas.map(brief)].slice(-12) });
     await spawn(n, explorers(next.team, round + 1), MAX_EXPLORERS);
   }
 }
@@ -214,7 +229,10 @@ async function work(node_id: string) {
   if (!n) return;
   try { await roles[n.role](n); } catch (e) {
     console.error(n.role, n.id, String(e));
-    if (n.role === "director") await endRun(n, "failed", null, "The lab hit a problem and stopped.");
+    if (n.role === "director") {
+      const { finding } = await must(db.from("runs").select("finding").eq("id", n.run_id).single()) as Any;
+      await endRun(n, finding ? "exhausted" : "failed", finding, finding ? undefined : "The lab hit a problem and stopped.");
+    }
     else await finish(n, "failed", { error: "This agent hit a problem and stopped." });
   }
 }
@@ -247,6 +265,11 @@ Deno.serve(async (req) => {
       await must(db.from("lab_versions").insert({ run_id: run.id, version: 1, config: lab }));
       return json({ run_id: run.id });
     } catch (e) { console.error(body.action, String(e)); return json({ error: "That took too long. Try again." }, 500); }
+  }
+  if (body.action === "nudge") { // watchers call this; it only touches agents that have clearly stalled
+    const ids = await must(db.rpc("rescue")) as string[];
+    await Promise.all(ids.map((i) => wake(i).catch(console.error)));
+    return json({ rescued: ids.length });
   }
   if (body.action === "open") {
     if (!/^[0-9a-f-]{36}$/.test(String(body.run_id))) return json({ error: "Unknown lab." }, 400);

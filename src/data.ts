@@ -12,7 +12,7 @@ export type Finding = {
   name?: string; checks?: Check[]; cycle?: number; tried?: number;
   claim: string; why: string; test: string; verdict: string; reason: string; checked: number;
   evidence: (PaperRef & { adds: string })[]; closest: (PaperRef & { difference: string }) | null;
-  rivals?: { name: string; claim: string; verdict: string; reason: string }[];
+  rivals?: { name: string; claim: string; verdict: string; failed?: string[]; reason: string }[];
 };
 export type Node = {
   id: string; run_id: string; parent_id: string | null; depth: number; round: number; title: string; brief: string | null;
@@ -28,7 +28,7 @@ export type Run = {
 const NODE = "id,run_id,parent_id,depth,round,title,brief,role,status,output,created_at,finished_at";
 export const loadNodes = async (id: string) => ((await supabase.from("nodes").select(NODE).eq("run_id", id).order("created_at")).data ?? []) as unknown as Node[];
 export const loadRun = async (id: string) => (await supabase.from("runs").select().eq("id", id).maybeSingle()).data as Run | null;
-export const loadRecent = async () => ((await supabase.from("runs").select().in("status", ["running", "survived", "exhausted"]).not("lab", "is", null).order("created_at", { ascending: false }).limit(12)).data ?? []) as Run[];
+export const loadRecent = async () => ((await supabase.from("runs").select("id,question,status,version").in("status", ["running", "survived", "exhausted"]).not("lab", "is", null).order("created_at", { ascending: false }).limit(12)).data ?? []) as unknown as Run[];
 export async function loadFeatured() {
   const { data } = await supabase.from("runs").select().eq("status", "survived").not("lab", "is", null).order("featured", { ascending: false }).order("created_at", { ascending: false }).limit(1);
   return (data?.[0] ?? null) as Run | null;
@@ -42,4 +42,5 @@ async function call<T>(body: unknown): Promise<T> {
 export type Turn = { q: string; a: string };
 export const narrow = (area: string, turns: Turn[]) => call<{ question: string; options: string[] }>({ action: "narrow", area, turns });
 export const writeSpec = (area: string, turns: Turn[]) => call<{ run_id: string }>({ action: "spec", area, turns }).then((b) => b.run_id);
+export const nudge = () => call({ action: "nudge" }).catch(() => {});
 export const openLab = (run_id: string) => call({ action: "open", run_id });

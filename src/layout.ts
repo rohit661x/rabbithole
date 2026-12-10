@@ -19,6 +19,7 @@ export function place(nodes: Node[], width: number) {
   const put = (node: Node, x: number, y: number) => { const p = { node, x, y, tools: tools.get(node.id) ?? [] }; placed.push(p); return p; };
   const director = nodes.find((n) => n.role === "director");
   if (!director) return { placed, links, height: 0 };
+  const small = width < 600, row_ = small ? 206 : ROW; // phones wrap labels, so give rows more room
   let head = put(director, width / 2, TOP), y = TOP;
 
   for (let round = 1; round <= Math.max(...nodes.map((n) => n.round)); round++) {
@@ -30,7 +31,7 @@ export function place(nodes: Node[], width: number) {
     const build = (n: Node): T => ({ n, kids: kidsOf(n.id).map(build) });
     const root = hierarchy<T>({ n: null, kids: ex.filter((n) => n.parent_id === director.id).map(build) }, (t) => t.kids);
     const pad = Math.min(74, width * 0.14);
-    const laid = tree<T>().size([width - pad * 2, root.height * ROW]).separation(() => 1)(root);
+    const laid = tree<T>().size([width - pad * 2, root.height * row_]).separation(() => 1)(root);
     const at = new Map<string, Placed>();
     const leaves: Placed[] = [];
     laid.each((h) => {
@@ -44,22 +45,22 @@ export function place(nodes: Node[], width: number) {
       const from = h.parent?.data.n ? at.get(h.parent.data.n.id)! : head;
       links.push({ id: p.node.id, d: curve(from, p), to: p.node });
     });
-    y += root.height * ROW + 34;
+    y += root.height * row_ + 34;
     const synth = here.find((k) => k.role === "synthesizer");
     if (!synth) continue;
-    y += ROW;
+    y += row_;
     head = put(synth, width / 2, y);
     for (const from of leaves) links.push({ id: `${from.node.id}-${synth.id}`, d: curve(from, head), to: synth });
     const skeptics = here.filter((k) => k.role === "skeptic");
     if (!skeptics.length) continue;
-    y += ROW;
+    y += row_;
     const row = skeptics.map((n, i) => put(n, skeptics.length === 1 ? width / 2 : pad + ((width - pad * 2) * (i + 0.5)) / skeptics.length, y));
     for (const p of row) links.push({ id: `${head.node.id}-${p.node.id}`, d: curve(head, p), to: p.node });
     const learner = here.find((k) => k.role === "learner");
     if (!learner) continue;
-    y += ROW + 16;
+    y += row_ + 16;
     head = put(learner, width / 2, y);
     for (const from of row) links.push({ id: `${from.node.id}-${learner.id}`, d: curve(from, head), to: learner });
   }
-  return { placed, links, height: y + 120 };
+  return { placed, links, height: y + (small ? 160 : 130) };
 }
