@@ -96,3 +96,39 @@ em { font-style:normal; white-space:nowrap; font-size:13px; color:var(--soft); }
 /* Phone home: let the lab peek above the fold */
 @media (max-width:860px) { main:not(.inside) .field ul { max-height:118px; } }
 .finding .kicker { font-size:14px; font-weight:600; color:var(--carrot-ink); margin-bottom:4px; }
+
+/* The surface is the invitation. The soil beside it is an actual lab replay. */
+@media (min-width:861px) {
+  .home { grid-template-columns:minmax(405px, 38%) minmax(0, 1fr); }
+  .home .surface { padding:24px clamp(24px, 2.8vw, 52px) 32px; gap:32px; }
+}
+.home .start h1 { font-size:clamp(44px, 4.5vw, 76px); line-height:.96; letter-spacing:-.05em; max-width:12ch; }
+.start .lede { max-width:38ch; margin:14px 0 19px; line-height:1.45; }
+.start form { border-radius:15px; }
+.start form button { white-space:nowrap; }
+.start .note:empty { min-height:0; padding:0; }
+.examples { margin:12px 0 22px; display:grid; justify-items:start; gap:3px; }
+.examples > span { font-size:13px; color:var(--soft); }
+.examples button { display:flex; gap:7px; align-items:baseline; padding:3px 0; font-size:15px; line-height:1.35; text-align:left; }
+.examples button span { color:var(--carrot-ink); }
+.examples button:hover { text-decoration:underline; text-underline-offset:3px; }
+.starting-fields h2 { font-size:16px; margin-bottom:9px; }
+.starting-fields > div { display:flex; flex-wrap:wrap; gap:7px; }
+.starting-fields button { border:1px solid #bfb59d; border-radius:9px; background:#fcfaf1; padding:7px 12px; font-size:14px; font-weight:600; line-height:1.3; }
+.starting-fields button:hover { background:#ece7d4; border-color:var(--ink); }
+.home .field h2 { font-size:22px; }
+.home .field li button { display:grid; justify-content:stretch; gap:5px; padding:12px 0; }
+.home .field li button span { font-weight:600; text-wrap:pretty; }
+.field .list-toggle { display:inline-flex; width:auto; border:0; padding:12px 0 4px; font-weight:600; color:var(--carrot-ink); text-decoration:underline; text-underline-offset:4px; }
+.replay-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px 32px 0; background:#5b3c2a; font-size:14px; }
+.replay-heading > span { display:inline-flex; align-items:center; gap:8px; color:#ffdfb9; }
+.replay-heading > span::before { content:""; width:0; height:0; border-style:solid; border-width:4px 0 4px 7px; border-color:transparent transparent transparent currentColor; }
+.replay-heading button { color:var(--cream); padding:6px 0; text-decoration:underline; text-underline-offset:4px; }
+.home .topsoil { flex-wrap:wrap; gap:6px 20px; padding-top:9px; }
+.home .topsoil > div { max-width:66ch; }
+@media (max-width:860px) {
+  .home .surface { gap:24px; }
+  main.home .field ul { max-height:none; overflow:visible; }
+  .home .start h1 { font-size:clamp(44px, 8vw, 60px); }
+  .replay-heading { padding:14px 20px 0; }
+}

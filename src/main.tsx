@@ -7,7 +7,7 @@ import { type Draft, Start } from "./Start";
 import { Feed, Stats, Trace } from "./Telemetry";
 import "./style.css";
 
-const STATUS = { draft: "Spec ready", survived: "Idea passed", exhausted: "None passed", failed: "Stopped" };
+const STATUS = { draft: "Spec ready", survived: "Idea passed lab review", exhausted: "No idea passed lab review", failed: "Stopped" };
 const ms = (s: string) => new Date(s).getTime();
 
 // Play a finished dig back at speed, from its real timestamps.
@@ -51,6 +51,7 @@ function App() {
   const [id, setId] = useState(() => new URLSearchParams(location.search).get("dig"));
   const [run, setRun] = useState<Run | null>(null);
   const [nodes, setNodes] = useState<Node[]>([]);
+  const [allLabs, setAllLabs] = useState(false);
   const [recent, setRecent] = useState<Run[]>([]);
   const [mine, setMine] = useState<Run[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -106,7 +107,7 @@ function App() {
     return () => { clearTimeout(due); supabase.removeChannel(ch); removeEventListener("popstate", back); };
   }, []);
 
-  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setNote(""); setDraft(null); setFresh((f) => f + 1); scrollTo(0, 0); };
+  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setAllLabs(false); setNote(""); setDraft(null); setFresh((f) => f + 1); scrollTo(0, 0); };
   const open = async () => {
     const rid = run!.id;
     setOpening(true); if (line !== rid) setNote("");
@@ -133,14 +134,23 @@ function App() {
   }, [spec, line, id]);
 
   const room = recent.filter((r) => !mine.some((m) => m.id === r.id));
-  const list = (title: string, runs: Run[], fine?: string) => runs.length > 0 && <div className="field">
+  // The homepage shows three of each list. Only the room's list expands there.
+  const list = (title: string, runs: Run[], fine?: string, expands = false) => runs.length > 0 && <div className="field">
     <h2>{title}</h2>
-    <ul>{runs.map((r) => <li key={r.id}><button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}><span>{r.question}</span><em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : STATUS[r.status]}</em></button></li>)}</ul>
+    <ul id={expands ? "room-labs" : undefined}>{(id || (expands && allLabs) ? runs : runs.slice(0, 3)).map((r) => (
+      <li key={r.id}>
+        <button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}>
+          <span>{r.question}</span>
+          <em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : STATUS[r.status]}</em>
+        </button>
+      </li>
+    ))}</ul>
+    {!id && expands && runs.length > 3 && <button className="list-toggle" aria-expanded={allLabs} aria-controls="room-labs" onClick={() => setAllLabs(!allLabs)}>{allLabs ? "Show fewer labs" : `View all ${runs.length} recent labs`}</button>}
     {fine && <p className="fine">{fine}</p>}
   </div>;
 
   return (
-    <main className={id ? "inside" : ""}>
+    <main className={id ? "inside" : draft ? "" : "home"}>
       <section className="surface">
         <header><button className="brand" onClick={() => go(null)}><Rabbit />Rabbithole</button>{here > 1 && <span className="here">{here} people here now</span>}</header>
         {!id ? <Start key={fresh} onDraft={setDraft} onSpec={go} />
@@ -149,16 +159,17 @@ function App() {
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
         {!draft && (!spec || line === id) && <>
           {list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}
-          {list("Labs from the room", room)}
+          {list("Labs from the room", room, undefined, true)}
         </>}
       </section>
       <section className="under">
         {draft && !id ? <Spec lab={null} crumbs={draft.crumbs} writing={draft.writing} />
           : spec ? <Spec lab={run.lab} crumbs={[]} cycles={run.max_cycles} />
           : run ? <>
+            {!id && <div className="replay-heading"><span>Featured lab replay</span><button onClick={() => go(run.id)}>Explore this lab <span aria-hidden="true">↗</span></button></div>}
             <div className="topsoil">
               <div><p><b>{run.lab?.name ?? "Designing a lab"}</b><span className="v">version {version}</span></p><p className="count">{run.question}</p></div>
-              <p className="count">{id ? "" : "Replay of a real run. "}{agents} agents, {papers} papers</p>
+              <p className="count">{agents} agents, {papers} papers</p>
             </div>
             <Hole key={run.id} run={run} nodes={seen} showFinding={finished} onFinding={share} />
             <Trace seen={seen} all={nodes} live={run.status === "running"} />

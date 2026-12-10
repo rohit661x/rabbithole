@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Rabbit } from "./Hole";
 import { narrow, type Turn, writeSpec } from "./data";
 
-const IDEAS = ["Whale song", "Dreams", "Battery fires", "AI models that lie", "Sourdough", "Deep sea life"];
+const FIELDS = ["Biology", "Astronomy", "Number Theory", "Cryptography", "Neuroscience", "Computer Science"];
+const EXAMPLES = ["Find a new planet", "Find a concept in number theory that could help with encryption"];
 const ROUNDS = 2;
 
 export type Draft = { crumbs: string[]; writing: boolean };
@@ -46,12 +47,23 @@ export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void;
   );
 
   if (!area) return (
-    <div className="ask">
+    <div className="ask start">
       <h1>What are you curious about?</h1>
-      <p className="lede">Name any research area. Rabbithole narrows it down with you, writes a spec, then opens a lab of AI agents that read real papers, invent new ideas and learn from every idea that fails.</p>
-      {field("Try coral reefs or jet lag", "Research area", "Dig in")}
+      <p className="lede">Start with a topic. We’ll help you find a question worth digging into.</p>
+      {field("Enter a topic or a goal", "Research topic or goal", "Dig in")}
       <p className="note" role="status">{note}</p>
-      <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => step(i, [])}>{i}</button>)}</div>
+      <div className="examples" role="group" aria-label="Editable example prompts">
+        <span>Try an example</span>
+        {EXAMPLES.map((example) => (
+          <button key={example} onClick={() => { setText(example); setNote(""); input.current?.focus(); }}>
+            <span aria-hidden="true">↗</span>{example}
+          </button>
+        ))}
+      </div>
+      <div className="starting-fields" role="group" aria-labelledby="starting-label">
+        <h2 id="starting-label">Or pick a starting point</h2>
+        <div>{FIELDS.map((field) => <button key={field} onClick={() => step(field, [])}>{field}</button>)}</div>
+      </div>
     </div>
   );
   return (
