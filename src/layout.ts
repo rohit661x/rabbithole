@@ -11,7 +11,7 @@ const curve = (a: Placed, b: Placed) => {
 };
 
 // Each round fans out into explorers, converges on three rival ideas, and each meets its own skeptic.
-// If every idea dies, a new round starts below them.
+// If every idea dies, the lab learns, rewrites itself and starts a new cycle below.
 export function place(nodes: Node[], width: number) {
   const tools = new Map<string, Node[]>();
   for (const n of nodes) if (n.role === "tool" && n.parent_id) tools.set(n.parent_id, [...(tools.get(n.parent_id) ?? []), n]);
@@ -55,7 +55,11 @@ export function place(nodes: Node[], width: number) {
     y += ROW;
     const row = skeptics.map((n, i) => put(n, skeptics.length === 1 ? width / 2 : pad + ((width - pad * 2) * (i + 0.5)) / skeptics.length, y));
     for (const p of row) links.push({ id: `${head.node.id}-${p.node.id}`, d: curve(head, p), to: p.node });
-    head = row[Math.floor(row.length / 2)];
+    const learner = here.find((k) => k.role === "learner");
+    if (!learner) continue;
+    y += ROW + 16;
+    head = put(learner, width / 2, y);
+    for (const from of row) links.push({ id: `${from.node.id}-${learner.id}`, d: curve(from, head), to: learner });
   }
   return { placed, links, height: y + 120 };
 }

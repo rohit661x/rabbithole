@@ -13,12 +13,12 @@ export function Rabbit({ asleep }: { asleep?: boolean }) {
   );
 }
 
-const doing: Record<Node["role"], string> = { director: "Planning the dig", explorer: "Reading papers", synthesizer: "Connecting the clues", skeptic: "Trying to kill it", tool: "Searching" };
+const doing: Record<Node["role"], string> = { director: "Designing the lab", explorer: "Reading papers", synthesizer: "Connecting the clues", skeptic: "Running the checks", learner: "Learning from failure", tool: "Searching" };
 const state = (n: Node) =>
   n.status === "running" || n.status === "queued" ? doing[n.role]
   : n.status === "waiting" ? "Waiting below"
-  : n.status === "killed" ? "Idea killed" : n.status === "failed" ? "Came back empty"
-  : n.role === "skeptic" ? "Idea survived" : n.role === "synthesizer" ? "Proposed rival ideas" : n.role === "director" ? "Dig complete" : "Found a gap";
+  : n.status === "killed" ? "Failed review" : n.status === "failed" ? "Came back empty"
+  : n.role === "skeptic" ? "Passed every check" : n.role === "synthesizer" ? "Proposed rival ideas" : n.role === "director" ? "Lab designed" : n.role === "learner" ? "Rewrote its own lab" : "Found a gap";
 
 export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: Node[]; showFinding: boolean; onFinding: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -44,7 +44,7 @@ export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: 
 
   return (
     <div className="hole-wrap">
-      <div className="hole" ref={box} onWheel={grab} onTouchMove={grab} onKeyDown={grab} tabIndex={0} aria-label="The dig, growing downwards">
+      <div className="hole" ref={box} onWheel={grab} onTouchMove={grab} onKeyDown={grab} tabIndex={0} aria-label="The lab at work, growing downwards">
         <div className="soil" style={{ height: height + (showFinding ? 0 : 60), minHeight: showFinding ? undefined : "100%" }}>
           <svg className="roots" width={width} height={height} aria-hidden="true">
             {links.map((l) => <path key={l.id} d={l.d} pathLength={1} className={`root ${l.to.status}`} />)}
@@ -52,7 +52,7 @@ export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: 
           {placed.map((p) => <Agent key={p.node.id} p={p} open={open === p.node.id} onOpen={() => setOpen(open === p.node.id ? null : p.node.id)} />)}
         </div>
         {showFinding && run.finding && <FindingCard run={run} f={run.finding} onShow={onFinding} />}
-        {showFinding && run.status === "failed" && <p className="finding failed">{run.error ?? "The dig stopped early."} Try asking it another way.</p>}
+        {showFinding && run.status === "failed" && <p className="finding failed">{run.error ?? "The lab stopped early."}</p>}
       </div>
       {picked && <Detail n={picked} tools={placed.find((p) => p.node.id === open)!.tools} onClose={() => setOpen(null)} />}
     </div>
@@ -67,7 +67,8 @@ function Agent({ p, open, onOpen }: { p: Placed; open: boolean; onOpen: () => vo
       <span className="burrow"><Rabbit asleep={n.status === "waiting"} /></span>
       <span className="name">{n.title}</span>
       <span className="doing">{state(n)}</span>
-      {p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} papers read`}</span>}
+      {n.role === "skeptic" && !!n.output?.checks?.length && <span className="marks" aria-label={`${n.output.checks.filter((c) => c.pass).length} of ${n.output.checks.length} checks passed`}>{n.output.checks.map((c) => <i key={c.name} className={c.pass ? "pass" : "fail"} />)}</span>}
+      {n.role !== "skeptic" && p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} papers read`}</span>}
     </button>
   );
 }
@@ -84,7 +85,9 @@ function Detail({ n, tools, onClose }: { n: Node; tools: Node[]; onClose: () => 
       {o?.learned && <><h4>What it learned</h4><p>{o.learned}</p></>}
       {o?.gap && <><h4>The gap it found</h4><p>{o.gap}</p></>}
       {o?.candidates?.map((c) => <div key={c.name}><h4>{c.name}</h4><p>{c.claim}</p></div>)}
-      {o?.reason && <><h4>{n.status === "killed" ? "Why it died" : "Why it survived"}</h4><p>{o.reason}</p></>}
+      {!!o?.lessons?.length && <><h4>What it learned from failing</h4><ul>{o.lessons.map((l) => <li key={l}>{l}</li>)}</ul></>}
+      {!!o?.checks?.length && <Checks list={o.checks} />}
+      {o?.reason && <><h4>{n.status === "killed" ? "The reviewer's verdict" : "The reviewer's verdict"}</h4><p>{o.reason}</p></>}
       {o?.error && <p>{o.error}</p>}
       {tools.map((t) => (
         <div key={t.id}><h4>{t.title}: “{t.brief}”</h4><ul>{t.output?.papers?.slice(0, 5).map((p) => <li key={p.url}><Paper p={p} /></li>)}</ul></div>
@@ -93,13 +96,18 @@ function Detail({ n, tools, onClose }: { n: Node; tools: Node[]; onClose: () => 
   );
 }
 
+const Checks = ({ list }: { list: { name: string; pass: boolean; note: string }[] }) => (
+  <ul className="checks">{list.map((c) => <li key={c.name} className={c.pass ? "pass" : "fail"}><b>{c.name}</b><span>{c.note}</span></li>)}</ul>
+);
+
 function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => void }) {
   const won = run.status === "survived";
   return (
     <article className={`finding ${won ? "won" : ""}`}>
-      <p className="stamp">{won ? `Survived a check against ${f.checked} papers` : "The best idea found, but its skeptic killed it"}</p>
+      <p className="stamp">{won ? `Passed all ${f.checks?.length ?? 0} checks${(f.tried ?? 0) > 1 ? `, after ${f.tried} ideas in ${f.cycle} ${f.cycle === 1 ? "cycle" : "cycles"}` : ""}` : "Nothing passed every check. This came closest."}</p>
       <h2>{f.claim}</h2>
       <p>{f.why}</p>
+      {!!f.checks?.length && <Checks list={f.checks} />}
       <div className="cols">
         <section><h4>Built on</h4><ul>{f.evidence.map((e) => <li key={e.url}><Paper p={e} /><span>{e.adds}</span></li>)}</ul></section>
         <section>
@@ -107,9 +115,9 @@ function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => v
           {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
         </section>
       </div>
-      {!!f.rivals?.length && <div className="rivals"><h4>Ideas it beat</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "survived too, but was less interesting to test." : `was killed. ${r.reason}`}</li>)}</ul></div>}
-      <p className="fine">{won ? "A hypothesis worth testing, not a proven result. The agents read abstracts, so check the papers before you build on it." : f.reason}</p>
-      <button className="share" onClick={onShow}>Copy link to this dig</button>
+      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : `failed. ${r.reason}`}</li>)}</ul></div>}
+      <p className="fine">{won ? "A hypothesis worth testing, not a proven result. The agents read abstracts, so check the papers before you build on it." : "Research often ends here. Launch the area again and the lab will try a different route."}</p>
+      <button className="share" onClick={onShow}>Copy link to this lab</button>
     </article>
   );
 }
