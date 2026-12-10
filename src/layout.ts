@@ -54,7 +54,7 @@ export function place(nodes: Node[], width: number) {
     const skeptics = here.filter((k) => k.role === "skeptic");
     if (!skeptics.length) continue;
     y += row_;
-    const row = skeptics.map((n, i) => put(n, skeptics.length === 1 ? width / 2 : pad + ((width - pad * 2) * (i + 0.5)) / skeptics.length, y));
+    const row = skeptics.map((n, i) => put(n, skeptics.length === 1 ? width / 2 : pad + ((width - pad * 2) * (i + 0.5)) / skeptics.length, y + (small && i % 2 ? 46 : 0)));
     for (const p of row) links.push({ id: `${head.node.id}-${p.node.id}`, d: curve(head, p), to: p.node });
     const learner = here.find((k) => k.role === "learner");
     if (!learner) continue;
