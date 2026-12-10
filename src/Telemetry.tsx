@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { checkName, countPapers, type Node, type Run } from "./data";
+import { countPapers, failName, type Node, type Run } from "./data";
 
 const ms = (s: string) => new Date(s).getTime();
 const clock = (t: number) => { const s = Math.max(0, Math.round(t / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
@@ -44,7 +44,7 @@ export function Trace({ seen, all, live }: { seen: Node[]; all: Node[]; live: bo
 const said = (n: Node): string | null =>
   n.role === "explorer" && n.output?.gap ? n.output.gap
   : n.role === "synthesizer" && n.output?.candidates ? `Proposed ${n.output.candidates.map((c) => c.name).join(", ")}.`
-  : n.role === "skeptic" && n.output?.checks ? (n.status === "killed" ? `Failed: ${n.output.checks.filter((c) => !c.pass).map((c) => checkName(c.name).toLowerCase()).join(", ") || "could not be checked"}.` : "Passed every check.")
+  : n.role === "skeptic" && n.output?.checks ? (n.status === "killed" ? `Failed: ${n.output.checks.filter((c) => !c.pass).map((c) => failName(c.name)).join(", ") || "could not be checked"}.` : "Passed every check.")
   : n.role === "learner" && n.output?.lessons ? `New rule: ${n.output.lessons[0]}`
   : n.output?.error ?? null;
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { checkName, type Finding, type Node, type Run } from "./data";
+import { checkName, failName, type Finding, type Node, type Run } from "./data";
 import { learned } from "./learned";
 import { place, type Placed } from "./layout";
 
@@ -130,7 +130,7 @@ function FindingCard({ run, nodes, f, onShow }: { run: Run; nodes: Node[]; f: Fi
           {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
         </section>
       </div>
-      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : r.failed?.length ? `failed: ${r.failed.map(checkName).join(", ").toLowerCase()}.` : "failed review."}</li>)}</ul></div>}
+      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : r.failed?.length ? `failed: ${r.failed.map(failName).join(", ")}.` : "failed review."}</li>)}</ul></div>}
       <p className="fine">{won ? `A hypothesis worth testing, not a proven result. The reviewer compared it with ${f.checked} paper abstracts, so search further before you build on it.` : "Research often ends here. Launch the area again and the lab will try a different route."}</p>
     </article>
   );
