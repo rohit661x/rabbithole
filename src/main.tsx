@@ -1,12 +1,13 @@
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { checkName, countPapers, loadFeatured, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
+import { checkName, countPapers, loadFeatured, loadMine, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
 import { Feed, Stats, Trace } from "./Telemetry";
 import "./style.css";
 
+const STATUS = { draft: "Spec ready", survived: "Idea passed", exhausted: "None passed", failed: "Stopped" };
 const ms = (s: string) => new Date(s).getTime();
 
 // Play a finished dig back at speed, from its real timestamps.
@@ -51,6 +52,7 @@ function App() {
   const [run, setRun] = useState<Run | null>(null);
   const [nodes, setNodes] = useState<Node[]>([]);
   const [recent, setRecent] = useState<Run[]>([]);
+  const [mine, setMine] = useState<Run[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [opening, setOpening] = useState(false);
   const [line, setLine] = useState<string | null>(null); // waiting for a free spot
@@ -87,12 +89,14 @@ function App() {
     return () => { off = true; clearTimeout(timer); clearInterval(care); supabase.removeChannel(ch); };
   }, [id]);
 
+  useEffect(() => { loadMine().then(setMine); }, [id]);
+
   // Everyone's digs, live, and who else is here.
   useEffect(() => {
     let due = 0;
-    const load = () => { due = 0; loadRecent().then(setRecent); };
+    const load = () => { due = 0; loadRecent().then(setRecent); loadMine().then(setMine); };
     const refresh = () => { due ||= window.setTimeout(load, 2500); }; // many labs update at once
-    load();
+    loadRecent().then(setRecent);
     const ch = supabase.channel("field", { config: { presence: { key: crypto.randomUUID() } } });
     ch.on("postgres_changes", { event: "*", schema: "public", table: "runs" }, refresh)
       .on("presence", { event: "sync" }, () => setHere(Object.keys(ch.presenceState()).length))
@@ -128,6 +132,13 @@ function App() {
     return () => clearInterval(t);
   }, [spec, line, id]);
 
+  const room = recent.filter((r) => !mine.some((m) => m.id === r.id));
+  const list = (title: string, runs: Run[], fine?: string) => runs.length > 0 && <div className="field">
+    <h2>{title}</h2>
+    <ul>{runs.map((r) => <li key={r.id}><button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}><span>{r.question}</span><em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : STATUS[r.status]}</em></button></li>)}</ul>
+    {fine && <p className="fine">{fine}</p>}
+  </div>;
+
   return (
     <main className={id ? "inside" : ""}>
       <section className="surface">
@@ -136,10 +147,10 @@ function App() {
           : spec ? <div className="ask"><h1>Your spec is ready</h1><p className="lede">This is the whole lab: what it looks for, who is on the team and what counts as a pass. Open it and the agents start digging.</p><button className="open" disabled={opening} onClick={open}>{opening ? "Opening" : "Open the lab"}</button><p className="note" role="status">{note}</p><button className="quiet" onClick={() => go(null)}>Start over</button></div>
           : run?.lab ? <LabPanel run={run} seen={seen} version={version} note={note} onNew={() => go(null)} />
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
-        {!draft && (!spec || line === id) && recent.length > 0 && <div className="field">
-          <h2>Labs from the room</h2>
-          <ul>{recent.map((r) => <li key={r.id}><button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}><span>{r.question}</span><em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : r.status === "survived" ? "Idea passed" : "None passed"}</em></button></li>)}</ul>
-        </div>}
+        {!draft && (!spec || line === id) && <>
+          {list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}
+          {list("Labs from the room", room)}
+        </>}
       </section>
       <section className="under">
         {draft && !id ? <Spec lab={null} crumbs={draft.crumbs} writing={draft.writing} />

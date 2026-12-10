@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type Session } from "@supabase/supabase-js";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_KEY as string;
@@ -35,19 +35,37 @@ const ok = <T,>({ data, error }: { data: T; error: { code?: string; message: str
 export const loadNodes = async (id: string) => (ok(await supabase.from("nodes").select(NODE).eq("run_id", id).order("created_at")) ?? []) as unknown as Node[];
 export const loadRun = async (id: string) => ok(await supabase.from("runs").select().eq("id", id).maybeSingle()) as Run | null;
 export const loadRecent = async () => ((await supabase.from("runs").select("id,question,status,version").in("status", ["running", "survived", "exhausted"]).not("lab", "is", null).order("created_at", { ascending: false }).limit(12)).data ?? []) as unknown as Run[];
+export async function loadMine() {
+  try {
+    if (!(await supabase.auth.getSession()).data.session) return [];
+    const { data } = await supabase.from("my_labs").select("runs(id,question,status,version)").order("created_at", { ascending: false }).limit(6);
+    return ((data ?? []) as unknown as { runs: Run | null }[]).flatMap((m) => m.runs ?? []);
+  } catch { return []; }
+}
 export async function loadFeatured() {
   const { data } = await supabase.from("runs").select().eq("status", "survived").not("lab", "is", null).order("featured", { ascending: false }).order("created_at", { ascending: false }).limit(1);
   return (data?.[0] ?? null) as Run | null;
 }
-async function call<T>(body: unknown): Promise<T> {
-  const r = await fetch(`${url}/functions/v1/dig`, { method: "POST", headers: { "Content-Type": "application/json", apikey: key }, body: JSON.stringify(body) });
+// A silent account, made only when a spec is written: one room shares an address, and sign-ups are limited.
+let joining: Promise<Session | null> | null = null;
+async function join() {
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (data.session || error) return data.session; // a failed refresh must not replace an existing account
+    return (await supabase.auth.signInAnonymously()).data.session;
+  } catch { return null; } finally { joining = null; }
+}
+// Give up waiting after 3 seconds, but keep the same sign-in going so a retry cannot make a second account.
+export const ensureUser = () => Promise.race([joining ??= join(), new Promise<null>((done) => setTimeout(done, 3000, null))]);
+async function call<T>(body: unknown, token?: string): Promise<T> {
+  const r = await fetch(`${url}/functions/v1/dig`, { method: "POST", headers: { "Content-Type": "application/json", apikey: key, ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(b.error ?? "Something went wrong. Try again.");
   return b;
 }
 export type Turn = { q: string; a: string };
 export const narrow = (area: string, turns: Turn[]) => call<{ question: string; options: string[] }>({ action: "narrow", area, turns });
-export const writeSpec = (area: string, turns: Turn[]) => call<{ run_id: string }>({ action: "spec", area, turns }).then((b) => b.run_id);
+export const writeSpec = async (area: string, turns: Turn[]) => (await call<{ run_id: string }>({ action: "spec", area, turns }, (await ensureUser())?.access_token)).run_id;
 export const nudge = () => call({ action: "nudge" }).catch(() => {});
 export const openLab = (run_id: string) => call({ action: "open", run_id });
 
