@@ -10,8 +10,8 @@ const curve = (a: Placed, b: Placed) => {
   return `M${a.x},${a.y}C${a.x},${m} ${b.x},${m} ${b.x},${b.y}`;
 };
 
-// Each round fans out into explorers, converges on one idea, then meets the skeptic.
-// A killed idea becomes the root of the next, deeper round.
+// Each round fans out into explorers, converges on three rival ideas, and each meets its own skeptic.
+// If every idea dies, a new round starts below them.
 export function place(nodes: Node[], width: number) {
   const tools = new Map<string, Node[]>();
   for (const n of nodes) if (n.role === "tool" && n.parent_id) tools.set(n.parent_id, [...(tools.get(n.parent_id) ?? []), n]);
@@ -45,14 +45,17 @@ export function place(nodes: Node[], width: number) {
       links.push({ id: p.node.id, d: curve(from, p), to: p.node });
     });
     y += root.height * ROW + 34;
-    for (const role of ["synthesizer", "skeptic"] as const) {
-      const n = here.find((k) => k.role === role);
-      if (!n) continue;
-      y += ROW;
-      const p = put(n, width / 2, y);
-      for (const from of role === "synthesizer" ? leaves : [head]) links.push({ id: `${from.node.id}-${n.id}`, d: curve(from, p), to: n });
-      head = p;
-    }
+    const synth = here.find((k) => k.role === "synthesizer");
+    if (!synth) continue;
+    y += ROW;
+    head = put(synth, width / 2, y);
+    for (const from of leaves) links.push({ id: `${from.node.id}-${synth.id}`, d: curve(from, head), to: synth });
+    const skeptics = here.filter((k) => k.role === "skeptic");
+    if (!skeptics.length) continue;
+    y += ROW;
+    const row = skeptics.map((n, i) => put(n, skeptics.length === 1 ? width / 2 : pad + ((width - pad * 2) * (i + 0.5)) / skeptics.length, y));
+    for (const p of row) links.push({ id: `${head.node.id}-${p.node.id}`, d: curve(head, p), to: p.node });
+    head = row[Math.floor(row.length / 2)];
   }
   return { placed, links, height: y + 120 };
 }

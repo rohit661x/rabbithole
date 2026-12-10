@@ -9,11 +9,12 @@ export type PaperRef = { title: string; year: number | null; url: string };
 export type Finding = {
   claim: string; why: string; test: string; verdict: string; reason: string; checked: number;
   evidence: (PaperRef & { adds: string })[]; closest: (PaperRef & { difference: string }) | null;
+  rivals?: { name: string; claim: string; verdict: string; reason: string }[];
 };
 export type Node = {
   id: string; run_id: string; parent_id: string | null; depth: number; round: number; title: string; brief: string | null;
   role: "director" | "explorer" | "synthesizer" | "skeptic" | "tool"; status: Status;
-  output: { learned?: string; gap?: string; error?: string; count?: number; papers?: PaperRef[]; candidate?: Finding; verdict?: string; reason?: string } | null;
+  output: { learned?: string; gap?: string; error?: string; count?: number; papers?: PaperRef[]; candidates?: (Finding & { name: string })[]; verdict?: string; reason?: string } | null;
   created_at: string; finished_at: string | null;
 };
 export type Run = {

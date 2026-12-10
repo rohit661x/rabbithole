@@ -94,7 +94,7 @@ function App() {
         <header><button className="brand" onClick={() => go(null)}><Rabbit />Rabbithole</button>{here > 1 && <span className="here">{here} people here now</span>}</header>
         <div className="ask">
           <h1>Ask one question. Agents dig until an idea survives.</h1>
-          <p className="lede">Each agent reads real papers and sends more agents deeper. Then a skeptic tries to kill whatever they bring back.</p>
+          <p className="lede">Each agent reads real papers and sends more agents deeper. Then skeptics try to kill every idea they bring back.</p>
           <form onSubmit={(e) => { e.preventDefault(); dig(q); }}>
             <textarea ref={input} value={q} onChange={(e) => setQ(e.target.value)} maxLength={240} rows={2} aria-label="Your research question" placeholder="What do you want to know that nobody knows yet?"
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); dig(q); } }} />

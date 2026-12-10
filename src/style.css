@@ -40,3 +40,4 @@ em { font-style:normal; white-space:nowrap; font-size:13px; color:var(--soft); }
 .empty { flex:1; display:grid; place-items:center; color:#e6d2ba; padding:60px 20px; }
 @media (max-width:860px) { main { display:block; height:auto; } .surface { padding:18px 20px 24px; overflow:visible; } .under { height:88dvh; border-radius:28px 28px 0 0; } .topsoil { flex-direction:column; gap:2px; padding:16px 20px; } .cols { grid-template-columns:1fr; } .finding { padding:22px 20px; } .agent { width:104px; left:-52px; } .field ul { max-height:236px; overflow:auto; } }
 @media (prefers-reduced-motion:reduce) { *,*::before { animation:none!important; transition:none!important; } }
+.rivals { margin-bottom:18px; font-size:15px; line-height:1.45; } .rivals li { margin-bottom:7px; color:var(--soft); } .rivals b { color:var(--ink); font-weight:600; }

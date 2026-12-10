@@ -13,12 +13,12 @@ export function Rabbit({ asleep }: { asleep?: boolean }) {
   );
 }
 
-const doing: Record<Node["role"], string> = { director: "Planning the dig", explorer: "Reading papers", synthesizer: "Connecting the clues", skeptic: "Trying to kill the idea", tool: "Searching" };
+const doing: Record<Node["role"], string> = { director: "Planning the dig", explorer: "Reading papers", synthesizer: "Connecting the clues", skeptic: "Trying to kill it", tool: "Searching" };
 const state = (n: Node) =>
   n.status === "running" || n.status === "queued" ? doing[n.role]
   : n.status === "waiting" ? "Waiting below"
-  : n.status === "killed" ? "Killed the idea" : n.status === "failed" ? "Came back empty"
-  : n.role === "skeptic" ? "Could not kill it" : n.role === "synthesizer" ? "Proposed an idea" : n.role === "director" ? "Dig complete" : "Found a gap";
+  : n.status === "killed" ? "Idea killed" : n.status === "failed" ? "Came back empty"
+  : n.role === "skeptic" ? "Idea survived" : n.role === "synthesizer" ? "Proposed rival ideas" : n.role === "director" ? "Dig complete" : "Found a gap";
 
 export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: Node[]; showFinding: boolean; onFinding: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -83,7 +83,7 @@ function Detail({ n, tools, onClose }: { n: Node; tools: Node[]; onClose: () => 
       {n.brief && <p className="brief">{n.brief}</p>}
       {o?.learned && <><h4>What it learned</h4><p>{o.learned}</p></>}
       {o?.gap && <><h4>The gap it found</h4><p>{o.gap}</p></>}
-      {o?.candidate && <><h4>The idea</h4><p>{o.candidate.claim}</p></>}
+      {o?.candidates?.map((c) => <div key={c.name}><h4>{c.name}</h4><p>{c.claim}</p></div>)}
       {o?.reason && <><h4>{n.status === "killed" ? "Why it died" : "Why it survived"}</h4><p>{o.reason}</p></>}
       {o?.error && <p>{o.error}</p>}
       {tools.map((t) => (
@@ -97,7 +97,7 @@ function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => v
   const won = run.status === "survived";
   return (
     <article className={`finding ${won ? "won" : ""}`}>
-      <p className="stamp">{won ? `Survived a check against ${f.checked} papers` : "The best idea found, but the skeptic killed it"}</p>
+      <p className="stamp">{won ? `Survived a check against ${f.checked} papers` : "The best idea found, but its skeptic killed it"}</p>
       <h2>{f.claim}</h2>
       <p>{f.why}</p>
       <div className="cols">
@@ -107,6 +107,7 @@ function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => v
           {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
         </section>
       </div>
+      {!!f.rivals?.length && <div className="rivals"><h4>Ideas it beat</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "survived too, but was less interesting to test." : `was killed. ${r.reason}`}</li>)}</ul></div>}
       <p className="fine">{won ? "A hypothesis worth testing, not a proven result. The agents read abstracts, so check the papers before you build on it." : f.reason}</p>
       <button className="share" onClick={onShow}>Copy link to this dig</button>
     </article>
