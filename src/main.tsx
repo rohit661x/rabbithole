@@ -151,7 +151,7 @@ function App() {
             </div>
             <Hole key={run.id} run={run} nodes={seen} showFinding={finished} onFinding={share} />
             <Trace seen={seen} all={nodes} live={run.status === "running"} />
-          </> : <div className="empty">{missing ? "" : id ? "Opening the lab" : "Waking the rabbits"}</div>}
+          </> : <div className="empty">{missing ? "" : id ? "Opening the lab" : <span className="waking"><span className="running"><span className="burrow"><Rabbit /></span></span>Digging up a real lab</span>}</div>}
       </section>
     </main>
   );

@@ -26,6 +26,9 @@ export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: 
   const [width, setWidth] = useState(720);
   const [open, setOpen] = useState<string | null>(null);
   const handsOff = useRef(0);
+  // Let the room see the winner leap before the result card slides in.
+  const [reveal, setReveal] = useState(showFinding);
+  useEffect(() => { const t = setTimeout(() => setReveal(showFinding), showFinding ? 1900 : 0); return () => clearTimeout(t); }, [showFinding]);
   useLayoutEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(Math.max(320, e.contentRect.width)));
     ro.observe(box.current!); return () => ro.disconnect();
@@ -38,22 +41,22 @@ export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: 
     const el = box.current!;
     if (Date.now() - handsOff.current < 6000) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ top: showFinding ? height - 40 : Math.max(0, deepest - el.clientHeight * 0.62), behavior: still ? "auto" : "smooth" });
-  }, [deepest, showFinding, height, run.id]);
+    el.scrollTo({ top: reveal ? height - (width < 600 ? 16 : 200) : Math.max(0, deepest - el.clientHeight * 0.62), behavior: still ? "auto" : "smooth" });
+  }, [deepest, reveal, height, width, run.id]);
   const grab = () => { handsOff.current = Date.now(); };
   const picked = placed.find((p) => p.node.id === open)?.node;
 
   return (
     <div className="hole-wrap">
       <div className="hole" ref={box} onWheel={grab} onTouchMove={grab} onKeyDown={grab} tabIndex={0} aria-label="The lab at work, growing downwards">
-        <div className="soil" style={{ height: height + (showFinding ? 0 : 60), minHeight: showFinding ? undefined : "100%" }}>
+        <div className="soil" style={{ height: height + (reveal ? 0 : 60), minHeight: reveal ? undefined : "100%" }}>
           <svg className="roots" width={width} height={height} aria-hidden="true">
-            {links.map((l) => <path key={l.id} d={l.d} pathLength={1} className={`root ${l.to.status}`} />)}
+            {links.map((l) => <path key={l.id} d={l.d} pathLength={1} className={`root ${l.to.status} to-${l.to.role}`} />)}
           </svg>
           {placed.map((p) => <Agent key={p.node.id} p={p} open={open === p.node.id} onOpen={() => setOpen(open === p.node.id ? null : p.node.id)} />)}
         </div>
-        {showFinding && run.finding && <FindingCard run={run} nodes={nodes} f={run.finding} onShow={onFinding} />}
-        {showFinding && run.status === "failed" && <p className="finding failed">{run.error ?? "The lab stopped early."}</p>}
+        {reveal && run.finding && <FindingCard run={run} nodes={nodes} f={run.finding} onShow={onFinding} />}
+        {reveal && run.status === "failed" && <p className="finding failed">{run.error ?? "The lab stopped early."}</p>}
       </div>
       {picked && <Detail n={picked} tools={placed.find((p) => p.node.id === open)!.tools} onClose={() => setOpen(null)} />}
     </div>
@@ -70,6 +73,7 @@ function Agent({ p, open, onOpen }: { p: Placed; open: boolean; onOpen: () => vo
       <span className="doing">{state(n)}</span>
       {n.role === "skeptic" && !!n.output?.checks?.length && <span className="marks" aria-label={`${n.output.checks.filter((c) => c.pass).length} of ${n.output.checks.length} checks passed`}>{n.output.checks.map((c) => <i key={c.name} className={c.pass ? "pass" : "fail"} />)}</span>}
       {n.role !== "skeptic" && p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} ${papers === 1 ? "paper" : "papers"} found`}</span>}
+      {n.role === "learner" && n.output?.lessons?.[0] && <span className="rule"><b>New rule</b><span>{n.output.lessons[0]}</span></span>}
     </button>
   );
 }
@@ -108,15 +112,16 @@ function FindingCard({ run, nodes, f, onShow }: { run: Run; nodes: Node[]; f: Fi
   const l = useMemo(() => learned(nodes), [nodes]);
   return (
     <article className={`finding ${won ? "won" : ""}`}>
-      <p className="stamp">{won ? `Passed all ${f.checks?.length ?? 0} AI review checks${(f.tried ?? 0) > 1 ? `, after ${f.tried} ideas in ${f.cycle} ${f.cycle === 1 ? "cycle" : "cycles"}` : ""}` : "Nothing passed every check. This came closest."}</p>
-      <h2>{f.claim}</h2>
-      <p>{f.why}</p>
-      <div className="acts"><button className="share" onClick={() => { onShow(); setCopied(true); }}>{copied ? "Link copied" : "Copy link to this lab"}</button></div>
+      <p className="stamp">{won ? `${(f.tried ?? 0) > 1 ? `${f.tried} ideas tried. ` : ""}This one passed all ${f.checks?.length ?? 0} AI review checks.` : "Nothing passed every check. This came closest."}</p>
+      <p className="kicker">Hypothesis</p>
+      <h2>{f.claim.replace(/^we hypothesi[sz]e that /i, "").replace(/^./, (c) => c.toUpperCase())}</h2>
       {l && <section className="learned" aria-label="What the lab learned">
         <div><h4>Version {l.first}</h4><b>{l.before.pass} of {l.before.of}</b><span>ideas passed {checkName(l.name)}</span></div>
-        <div className="rule"><h4>Then it wrote itself a rule</h4><q>{l.rule}</q></div>
+        <div className="lesson"><h4>Then it wrote itself a rule</h4><q>{l.rule}</q></div>
         <div className="after"><h4>Version {l.last}</h4><b>{l.after.pass} of {l.after.of}</b><span>ideas passed {checkName(l.name)}</span></div>
       </section>}
+      <p>{f.why}</p>
+      <div className="acts"><button className="share" onClick={() => { onShow(); setCopied(true); }}>{copied ? "Link copied" : "Copy link to this lab"}</button></div>
       {!!f.checks?.length && <div className={why ? "" : "short"}><Checks list={f.checks} /><button className="quiet" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? "Hide the reviewer's notes" : "Show the reviewer's notes"}</button></div>}
       <div className="cols">
         <section><h4>Related papers</h4><ul>{f.evidence.map((e) => <li key={e.url}><Paper p={e} /><span>{e.adds}</span></li>)}</ul></section>

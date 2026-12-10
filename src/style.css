@@ -58,7 +58,7 @@ em { font-style:normal; white-space:nowrap; font-size:13px; color:var(--soft); }
 .funnel { list-style:none; padding:0; margin-bottom:26px; display:grid; gap:6px; } .funnel li { background:var(--ink); color:var(--cream); text-align:center; padding:9px 14px; border-radius:12px; font-size:15px; line-height:1.3; animation:drop .45s cubic-bezier(.2,.8,.2,1) both; } @keyframes drop { from { transform:translateY(-16px); opacity:0; } }
 .narrowing h1 { font-size:clamp(27px,2.5vw,36px); line-height:1.06; margin-bottom:18px; } .wait { animation:breathe 1.500s ease-in-out infinite alternate; } @keyframes breathe { to { opacity:.5; } }
 .options { display:grid; gap:9px; } .options button { background:#fffdf6; border:2px solid var(--ink); border-radius:14px; padding:14px 17px; font-weight:600; font-size:17px; line-height:1.25; animation:drop .4s cubic-bezier(.2,.8,.2,1) both; transition:background .15s,transform .15s; } .options button:hover { background:var(--carrot); transform:translateX(5px); }
-.quiet { color:var(--soft); font-size:15px; text-decoration:underline; text-underline-offset:4px; padding:6px 0; } .open { background:var(--carrot); color:#210e03; font-weight:700; font-size:20px; padding:17px 30px; border-radius:16px; } .open:hover { background:#ff7a3c; } .open:disabled { opacity:.6; }
+.quiet { color:var(--soft); font-size:15px; text-decoration:underline; text-underline-offset:4px; padding:6px 0; } .ask .open { background:var(--carrot); color:#210e03; font-weight:700; font-size:20px; padding:17px 30px; border-radius:16px; } .ask .open:hover { background:#ff7a3c; } .ask .open:disabled { opacity:.6; }
 /* Spec document */
 .desk { flex:1; overflow:auto; padding:44px 32px; background:linear-gradient(#4a3022,#21150f); } .spec { max-width:720px; margin:0 auto; background:#fffdf6; color:var(--ink); border-radius:8px; padding:44px 52px 50px; line-height:1.5; animation:rise .6s cubic-bezier(.2,.8,.2,1) both; box-shadow:0 24px 70px #0007; }
 .spec-tag { font-size:14px; font-weight:600; color:var(--carrot-ink); margin-bottom:8px; } .spec h2 { font-size:clamp(32px,3.400vw,46px); line-height:1; letter-spacing:-.025em; font-weight:800; margin-bottom:16px; overflow-wrap:anywhere; } .spec .q { font-family:"Bricolage Grotesque",sans-serif; font-weight:500; font-size:21px; line-height:1.28; margin-bottom:12px; } .spec h3 { font-size:17px; font-weight:700; margin:26px 0 8px; }
@@ -77,5 +77,22 @@ em { font-style:normal; white-space:nowrap; font-size:13px; color:var(--soft); }
 @media (max-width:860px) { .name { font-size:12.500px; } main.inside { display:flex; flex-direction:column; } .inside .under:has(.hole) { order:-1; flex:none; border-radius:0 0 28px 28px; } }
 
 .acts { margin:14px 0 4px; } .acts .share { margin:0; } .short .checks span { display:none; } .finding .quiet { font-size:14px; margin-top:8px; }
-.learned { display:grid; grid-template-columns:1fr 1.7fr 1fr; gap:0; margin:20px 0 6px; border-radius:16px; overflow:hidden; background:#23160f; color:#f4f1e4; } .learned > div { padding:16px 18px; } .learned h4 { margin:0 0 6px; font-size:13px; color:#d9c8b4; } .learned b { display:block; font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:30px; line-height:1; color:#ff9c82; margin-bottom:6px; } .learned span { font-size:13.5px; line-height:1.35; display:block; } .learned .after b { color:var(--leaf); } .learned .rule { background:#ffd166; color:#1f140e; } .learned .rule h4 { color:#5b4204; } .learned q { font-weight:600; font-size:15px; line-height:1.35; }
-@media (max-width:860px) { .learned { grid-template-columns:1fr 1fr; } .learned .rule { grid-column:1 / -1; grid-row:1; } }
+.learned { display:grid; grid-template-columns:1fr 1.7fr 1fr; gap:0; margin:16px 0 18px; border-radius:16px; overflow:hidden; background:#23160f; color:#f4f1e4; } .learned > div { padding:16px 18px; } .learned h4 { margin:0 0 6px; font-size:13px; color:#d9c8b4; } .learned b { display:block; font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:30px; line-height:1; color:#ff9c82; margin-bottom:6px; } .learned span { font-size:13.5px; line-height:1.35; display:block; } .learned .after b { color:var(--leaf); } .learned .lesson { background:#ffd166; color:#1f140e; } .learned .lesson h4 { color:#5b4204; } .learned q { font-weight:600; font-size:15px; line-height:1.35; }
+@media (max-width:860px) { .learned { grid-template-columns:1fr 1fr; } .learned .lesson { grid-column:1 / -1; grid-row:1; } }
+
+/* Fail sinks, pass leaps */
+.agent.killed .burrow { border-color:#e2573a; } .agent.killed .rabbit { opacity:.6; transform:translateY(17px); transition:transform .5s ease-in,opacity .5s; } .root.killed { stroke:#8f4632; } .root.done.to-learner { stroke:#ffd166; }
+.agent.skeptic.done { z-index:1; } .agent.skeptic.done .burrow { overflow:visible; background:#2f4a17; box-shadow:0 0 0 7px #a9d86a38,0 0 46px 10px #a9d86a66; }
+.agent.skeptic.done .rabbit { fill:var(--cream); width:44px; transform:translateY(-15px); animation:leap 1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes leap { 0% { transform:translateY(22px) scale(.8); } 45% { transform:translateY(-46px) scale(1.12,1.2); } 75% { transform:translateY(-9px) scale(1.08,.92); } 100% { transform:translateY(-15px); } }
+/* Result card */
+.won .stamp { font-family:"Bricolage Grotesque",sans-serif; font-size:clamp(17px,1.6vw,22px); font-weight:800; line-height:1.2; padding:9px 15px; border-radius:11px; } .finding.won h2 { font-size:clamp(25px,2.7vw,38px); line-height:1.07; }
+/* The lesson, where it happens */
+.rule { position:absolute; left:130px; top:-6px; width:262px; padding:10px 13px 11px; border-radius:12px; background:#ffd166; color:#2b1b05; font-size:14px; line-height:1.32; text-align:left; animation:pop .45s .25s cubic-bezier(.2,.8,.2,1) both; transform-origin:left center; } .rule b { display:block; } .rule span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; } @media (max-width:1180px) { .rule { display:none; } }
+/* Loading */
+.waking { display:grid; justify-items:center; gap:14px; font-size:18px; } .digging { display:block; margin-bottom:14px; } .digging .burrow { border-color:var(--carrot); }
+/* Projector */
+@media (min-width:1700px) and (min-height:900px) { main { zoom:1.25; height:80dvh; } }
+/* Phone home: let the lab peek above the fold */
+@media (max-width:860px) { main:not(.inside) .field ul { max-height:118px; } }
+.finding .kicker { font-size:14px; font-weight:600; color:var(--carrot-ink); margin-bottom:4px; }

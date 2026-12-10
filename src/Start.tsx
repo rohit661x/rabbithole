@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Rabbit } from "./Hole";
 import { narrow, type Turn, writeSpec } from "./data";
 
 const IDEAS = ["Whale song", "Dreams", "Battery fires", "AI models that lie", "Sourdough", "Deep sea life"];
@@ -56,6 +57,7 @@ export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void;
   return (
     <div className="ask narrowing">
       <ol className="funnel">{[area, ...turns.map((t) => t.a)].map((c, i) => <li key={i} style={{ marginInline: `${i * 18}px` }}>{c}</li>)}</ol>
+      {busy && <span className="digging running"><span className="burrow"><Rabbit /></span></span>}
       <div aria-live="polite">
         {busy === "thinking" && <h1 className="wait">Finding the interesting edges</h1>}
         {busy === "writing" && <><h1 className="wait">Writing your spec</h1><p className="lede">Choosing specialists, paper sources and pass or fail checks made for this field.</p></>}

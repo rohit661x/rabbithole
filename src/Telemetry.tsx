@@ -53,7 +53,7 @@ export function Stats({ run, seen, version }: { run: Run; seen: Node[]; version:
   const tools = seen.filter((n) => n.role === "tool");
   const from = ms(run.started_at ?? run.created_at);
   const rows: [string, string][] = [
-    ["Running for", clock((run.finished_at ? ms(run.finished_at) : now) - from)], ["Cycle", `${version} of ${run.max_cycles}`],
+    [live ? "Running for" : "Finished in", clock((run.finished_at ? ms(run.finished_at) : now) - from)], ["Cycle", `${version} of ${run.max_cycles}`],
     ["Agents", String(seen.length - tools.length)], ["Searches", String(tools.length)],
     ["Papers found", String(countPapers(tools))], ["Tokens", run.tokens > 999 ? `${Math.round(run.tokens / 1000)}k` : String(run.tokens)],
   ];
