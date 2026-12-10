@@ -48,10 +48,11 @@ export const toolName: Record<Source, string> = { arxiv: "arXiv", crossref: "Cro
 
 // Try the agent's chosen index first, then the others if it fails or comes back empty.
 export async function search(q: string, first: Source): Promise<{ used: Source; papers: Paper[]; ok: boolean }> {
+  q = q.replace(/\b(arxiv|crossref|openalex)\b:?/gi, " ").replace(/\s+/g, " ").trim(); // agents sometimes name the index inside the query
   let answered: Source | null = null;
   for (const s of [first, ...(["crossref", "arxiv", "openalex"] as Source[]).filter((x) => x !== first)]) {
     try {
-      const papers = await tools[s](q);
+      const papers = (await tools[s](q)).filter((p) => p.abstract); // agents judge abstracts, so a bare title is no use
       answered ??= s;
       if (papers.length) return { used: s, papers, ok: true };
     } catch (e) { console.warn("search failed", s, String(e)); }
