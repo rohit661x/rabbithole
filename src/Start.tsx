@@ -48,7 +48,7 @@ export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void;
     <div className="ask">
       <h1>What are you curious about?</h1>
       <p className="lede">Name any research area. Rabbithole narrows it down with you, writes a spec, then opens a lab of AI agents that learns from its failures until it finds something new.</p>
-      {field("Coral reefs, jet lag, medieval medicine", "Research area", "Dig in")}
+      {field("Try coral reefs or jet lag", "Research area", "Dig in")}
       <p className="note" role="status">{note}</p>
       <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => step(i, [])}>{i}</button>)}</div>
     </div>
