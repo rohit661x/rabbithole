@@ -13,7 +13,7 @@ function useReplay(run: Run | null, nodes: Node[], on: boolean) {
   useEffect(() => {
     if (!on || !run || !nodes.length) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setT(1); return; }
-    const began = performance.now(), PLAY = 17000, REST = 11000;
+    const began = performance.now(), PLAY = 11000, REST = 10000;
     const id = setInterval(() => setT(Math.min(1, ((performance.now() - began) % (PLAY + REST)) / PLAY)), 120);
     return () => clearInterval(id);
   }, [on, run?.id, nodes.length]);

@@ -16,7 +16,7 @@ export function Rabbit({ asleep }: { asleep?: boolean }) {
 const doing: Record<Node["role"], string> = { director: "Planning the dig", explorer: "Reading papers", synthesizer: "Connecting the clues", skeptic: "Trying to kill the idea", tool: "Searching" };
 const state = (n: Node) =>
   n.status === "running" || n.status === "queued" ? doing[n.role]
-  : n.status === "waiting" ? "Waiting for its agents"
+  : n.status === "waiting" ? "Waiting below"
   : n.status === "killed" ? "Killed the idea" : n.status === "failed" ? "Came back empty"
   : n.role === "skeptic" ? "Could not kill it" : n.role === "synthesizer" ? "Proposed an idea" : n.role === "director" ? "Dig complete" : "Found a gap";
 
@@ -45,7 +45,7 @@ export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: 
   return (
     <div className="hole-wrap">
       <div className="hole" ref={box} onWheel={grab} onTouchMove={grab} onKeyDown={grab} tabIndex={0} aria-label="The dig, growing downwards">
-        <div className="soil" style={{ minHeight: height + (showFinding ? 0 : 60) }}>
+        <div className="soil" style={{ height: height + (showFinding ? 0 : 60), minHeight: showFinding ? undefined : "100%" }}>
           <svg className="roots" width={width} height={height} aria-hidden="true">
             {links.map((l) => <path key={l.id} d={l.d} pathLength={1} className={`root ${l.to.status}`} />)}
           </svg>
