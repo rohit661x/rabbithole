@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { checkName, countPapers, featured, loadMine, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
+import { Home } from "./Home";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
 import { Feed, Stats, Trace } from "./Telemetry";
@@ -11,7 +12,7 @@ const STATUS = { draft: "Spec ready", survived: "Idea passed lab review", exhaus
 const ms = (s: string) => new Date(s).getTime();
 
 // Play a finished dig back at speed, from its real timestamps.
-function useReplay(run: Run | null, nodes: Node[], on: boolean) {
+function useReplay(run: Run | null, nodes: Node[], on: boolean, take: number) {
   const [t, setT] = useState(0);
   useEffect(() => {
     if (!on || !run || !nodes.length) return;
@@ -19,7 +20,7 @@ function useReplay(run: Run | null, nodes: Node[], on: boolean) {
     const began = performance.now(), PLAY = 9000;
     const id = setInterval(() => setT(Math.min(1, (performance.now() - began) / PLAY)), 120); // play once, then rest on the result
     return () => clearInterval(id);
-  }, [on, run?.id, nodes.length]);
+  }, [on, run?.id, nodes.length, take]);
   const order = useMemo(() => [...new Set(nodes.flatMap((n) => [ms(n.created_at), n.finished_at ? ms(n.finished_at) : 0]))].filter(Boolean).sort((a, b) => a - b), [nodes]);
   const now = order[Math.min(order.length - 1, Math.floor(t * order.length))] ?? 0;
   const seen = useMemo(() => !on ? nodes : nodes.filter((n) => ms(n.created_at) <= now).map((n) =>
@@ -55,6 +56,8 @@ function App() {
   const [recent, setRecent] = useState<Run[]>([]);
   const [mine, setMine] = useState<Run[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [typed, setTyped] = useState({ text: "", note: "" }); // handed back to the homepage if the first question fails
+  const [take, setTake] = useState(0); // times the homepage replay was restarted
   const [opening, setOpening] = useState(false);
   const [line, setLine] = useState<string | null>(null); // waiting for a free spot
   const [note, setNote] = useState("");
@@ -107,7 +110,7 @@ function App() {
     return () => { clearTimeout(due); supabase.removeChannel(ch); removeEventListener("popstate", back); };
   }, []);
 
-  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setAllLabs(false); setNote(""); setDraft(null); setFresh((f) => f + 1); scrollTo(0, 0); };
+  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setAllLabs(false); setNote(""); setDraft(null); setTyped({ text: "", note: "" }); setFresh((f) => f + 1); scrollTo(0, 0); };
   const open = async () => {
     const rid = run!.id;
     setOpening(true); if (line !== rid) setNote("");
@@ -122,7 +125,7 @@ function App() {
     try { await navigator.clipboard.writeText(`${location.origin}/?dig=${run!.id}`); setNote("Link copied."); } catch { setNote(`${location.origin}/?dig=${run!.id}`); }
   };
 
-  const { seen, finished } = useReplay(run, nodes, !id);
+  const { seen, finished } = useReplay(run, nodes, !id, take);
   const agents = seen.filter((n) => n.role !== "tool").length;
   const version = Math.max(1, ...seen.filter((n) => n.role === "learner" && n.status === "done").map((n) => n.round + 1));
   const papers = countPapers(seen);
@@ -149,11 +152,16 @@ function App() {
     {fine && <p className="fine">{fine}</p>}
   </div>;
 
+  const begin = (topic: string) => { setDraft({ crumbs: [topic], writing: false }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  if (!id && !draft) return (
+    <Home key={fresh} seen={seen} finished={finished} here={here} typed={typed} onStart={begin} onExplore={() => go(featured.run.id)} onReplay={() => setTake((t) => t + 1)}
+      labs={<>{list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}{list("Labs from the room", room, undefined, true)}</>} />
+  );
   return (
-    <main className={id ? "inside" : draft ? "" : "home"}>
+    <main className={id ? "inside" : ""}>
       <section className="surface">
         <header><button className="brand" onClick={() => go(null)}><Rabbit />Rabbithole</button>{here > 1 && <span className="here">{here} people here now</span>}</header>
-        {!id ? <Start key={fresh} onDraft={setDraft} onSpec={go} />
+        {!id ? <Start key={fresh} topic={draft!.crumbs[0]} onDraft={setDraft} onSpec={go} onBack={(text = "", note = "") => { setTyped({ text, note }); setDraft(null); setFresh((f) => f + 1); }} />
           : spec ? <div className="ask"><h1>Your spec is ready</h1><p className="lede">This is the whole lab: what it looks for, who is on the team and what counts as a pass. Open it and the agents start digging.</p><button className="open" disabled={opening} onClick={open}>{opening ? "Opening" : "Open the lab"}</button><p className="note" role="status">{note}</p><button className="quiet" onClick={() => go(null)}>Start over</button></div>
           : run?.lab ? <LabPanel run={run} seen={seen} version={version} note={note} onNew={() => go(null)} />
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
@@ -166,7 +174,6 @@ function App() {
         {draft && !id ? <Spec lab={null} crumbs={draft.crumbs} writing={draft.writing} />
           : spec ? <Spec lab={run.lab} crumbs={[]} cycles={run.max_cycles} />
           : run ? <>
-            {!id && <div className="replay-heading"><span>Featured lab replay</span><button onClick={() => go(run.id)}>Explore this lab <span aria-hidden="true">↗</span></button></div>}
             <div className="topsoil">
               <div><p><b>{run.lab?.name ?? "Designing a lab"}</b><span className="v">version {version}</span></p><p className="count">{run.question}</p></div>
               <p className="count">{agents} agents, {papers} papers</p>

@@ -1,20 +1,18 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Rabbit } from "./Hole";
 import { narrow, type Turn, writeSpec } from "./data";
 
-const FIELDS = ["Biology", "Astronomy", "Number Theory", "Cryptography", "Neuroscience", "Computer Science"];
-const EXAMPLES = ["Find a new planet", "Find a concept in number theory that could help with encryption"];
 const ROUNDS = 2;
 
 export type Draft = { crumbs: string[]; writing: boolean };
 
-// Ask, narrow down twice, then have the spec written.
-export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void; onSpec: (id: string) => void }) {
-  const [area, setArea] = useState("");
+// The homepage hands over a topic. Narrow it down twice, then have the spec written.
+export function Start({ topic, onDraft, onSpec, onBack }: { topic: string; onDraft: (d: Draft) => void; onSpec: (id: string) => void; onBack: (text?: string, note?: string) => void }) {
+  const [area, setArea] = useState(topic);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [ask, setAsk] = useState<{ question: string; options: string[] } | null>(null);
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState<"" | "thinking" | "writing">("");
+  const [busy, setBusy] = useState<"" | "thinking" | "writing">("thinking");
   const [note, setNote] = useState("");
   const run = useRef(0); // ignore answers that arrive after starting over
   const input = useRef<HTMLInputElement>(null);
@@ -29,43 +27,25 @@ export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void;
       else { const next = await narrow(a, ts); if (me === run.current) { setAsk(next); setBusy(""); } }
     } catch (e) {
       if (me !== run.current) return;
+      if (!ts.length) return onBack(a, (e as Error).message);
       setBusy(""); setNote((e as Error).message);
-      if (!ts.length) { setArea(""); onDraft(null); setText(a); }
     }
   };
-  const restart = () => { run.current++; setArea(""); setTurns([]); setAsk(null); setBusy(""); setText(""); setNote(""); onDraft(null); };
+  const asked = useRef(false);
+  useEffect(() => { if (!asked.current) { asked.current = true; step(topic, []); } }, []);
+  const restart = () => { run.current++; onBack(); };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
-    if (t.length < 3) { setNote(area ? "Pick one, or type your own answer." : "Name something first. Anything works."); input.current?.focus(); return; }
-    if (!area) step(t, []); else if (ask) step(area, [...turns, { q: ask.question, a: t }]);
+    if (t.length < 3) { setNote("Pick one, or type your own answer."); input.current?.focus(); return; }
+    if (ask) step(area, [...turns, { q: ask.question, a: t }]);
   };
   const field = (placeholder: string, label: string, button: string) => (
-    <form onSubmit={submit} className={area ? "small" : ""}>
+    <form onSubmit={submit} className="small">
       <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={120} aria-label={label} placeholder={placeholder} /><button>{button}</button>
     </form>
   );
 
-  if (!area) return (
-    <div className="ask start">
-      <h1>What are you curious about?</h1>
-      <p className="lede">Start with a topic. We’ll help you find a question worth digging into.</p>
-      {field("Enter a topic or a goal", "Research topic or goal", "Dig in")}
-      <p className="note" role="status">{note}</p>
-      <div className="examples" role="group" aria-label="Editable example prompts">
-        <span>Try an example</span>
-        {EXAMPLES.map((example) => (
-          <button key={example} onClick={() => { setText(example); setNote(""); input.current?.focus(); }}>
-            <span aria-hidden="true">↗</span>{example}
-          </button>
-        ))}
-      </div>
-      <div className="starting-fields" role="group" aria-labelledby="starting-label">
-        <h2 id="starting-label">Or pick a starting point</h2>
-        <div>{FIELDS.map((field) => <button key={field} onClick={() => step(field, [])}>{field}</button>)}</div>
-      </div>
-    </div>
-  );
   return (
     <div className="ask narrowing">
       <ol className="funnel">{[area, ...turns.map((t) => t.a)].map((c, i) => <li key={i} style={{ marginInline: `${i * 18}px` }}>{c}</li>)}</ol>
