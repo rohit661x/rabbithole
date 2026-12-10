@@ -1,0 +1,4 @@
+project_id = "rabbithole"
+
+[functions.dig]
+verify_jwt = false
