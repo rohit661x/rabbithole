@@ -88,7 +88,7 @@ async function useSearch(n: Node, query: string, src: Source) {
 const label = (ps: Paper[], chars = 700) => `<papers>\n${ps.map((p, i) => `[P${i + 1}] ${p.title} (${p.year ?? "n.d."})\n${p.abstract.slice(0, chars)}`).join("\n\n")}\n</papers>`;
 // Labels like [P3] mean nothing to a reader, so take them out of prose.
 const prose = (t: string) => t.replace(/\s*\(?\[P\d+\](?:\s*(?:,|and)\s*\[P\d+\])*\)?/g, (_m, at) => (at === 0 ? "This paper" : "")).trim();
-const pick = (ps: Paper[], ref: string) => ps[Number(ref.replace(/\D/g, "")) - 1];
+const pick = (ps: Paper[], ref: string) => ps[Number((ref.match(/\bP(\d+)/) ?? ref.match(/^\D*(\d+)\D*$/))?.[1]) - 1] ?? ps.find((p) => ref.includes(p.title));
 const labOf = async (n: Node) => (await must(db.from("runs").select("lab").eq("id", n.run_id).single()) as Any).lab as Lab;
 const playbook = (lab: Lab) => lab.lessons.length ? `\nThis lab's playbook, learned from its own failed ideas:\n${lab.lessons.map((l) => `- ${l}`).join("\n")}\n` : "";
 
@@ -115,7 +115,7 @@ async function saveLab(n: Node, lab: Lab, version: number) {
   await must(db.from("runs").update({ lab, version, round: version }).eq("id", n.run_id));
 }
 
-const chat = (area: string, turns: Turn[]) => `<area>${area}</area>\n${turns.map((t) => `Asked: ${t.q}\nThey chose: <area>${t.a}</area>`).join("\n")}`;
+const chat = (area: string, turns: Turn[]) => `<area>${area}</area>\n${turns.map((t) => `Asked: <area>${t.q}</area>\nThey chose: <area>${t.a}</area>`).join("\n")}`;
 
 // Narrow a broad interest down, one tap at a time.
 const narrow = (area: string, turns: Turn[]) => think({ run_id: null }, `Someone told a research lab builder what interests them:\n${chat(area, turns)}\n\nAsk the ONE next question that narrows this the most. ${turns.length ? "Go a level deeper than their last answer: ask which specific puzzle, mechanism or situation they want explained." : "Ask which side of it pulls them in."} question: at most 12 words, warm and plain. options: exactly 4 real, specific and clearly different directions, each at most 8 words, written so a curious teenager understands them, with at least one surprising choice.`,
@@ -151,8 +151,13 @@ async function director(n: Node) {
     await save({ ...st, stage: "synth" });
     await spawn(n, [{ role: "synthesizer", round, title: "Synthesizer", brief: q, state: { dead: st.dead } }]);
   } else if (st.stage === "synth") {
-    const ideas = kids.find((k) => k.role === "synthesizer")?.output?.candidates as Any[];
-    if (!ideas?.length) throw new Error("Synthesis failed");
+    const ideas = kids.find((k) => k.role === "synthesizer" && k.output?.candidates?.length)?.output.candidates as Any[];
+    if (!ideas?.length) { // one retry before giving up on the lab
+      if (st.again) throw new Error("Synthesis failed");
+      await save({ ...st, again: true });
+      await spawn(n, [{ role: "synthesizer", round, title: "Synthesizer", brief: q, state: { dead: st.dead } }]);
+      return;
+    }
     await save({ ...st, stage: "attack" });
     // Rival ideas, one reviewer each, all put through the lab's checks at once.
     await spawn(n, ideas.map((c) => ({ role: "skeptic", round, title: c.name, brief: c.claim, state: { candidate: c } })));
@@ -161,7 +166,12 @@ async function director(n: Node) {
     const passed = (i: Any) => i.checks.filter((c: Any) => c.pass).length;
     ideas.sort((a, b) => Number(b.verdict === "survives") - Number(a.verdict === "survives") || passed(b) - passed(a) || b.interest - a.interest);
     const brief = (i: Any) => ({ name: i.name, claim: i.claim, verdict: i.verdict, failed: i.checks.filter((c: Any) => !c.pass).map((c: Any) => c.name), reason: i.reason });
-    const finding = { ...ideas[0], cycle: round, rivals: [...ideas.slice(1).map(brief), ...[...st.dead].reverse()].slice(0, 6), tried: (st.tried ?? 0) + ideas.length };
+    const mine = { ...ideas[0], cycle: round, rivals: [...ideas.slice(1).map(brief), ...[...st.dead].reverse()].slice(0, 6), tried: (st.tried ?? 0) + ideas.length };
+    // "Closest" means closest across every cycle, not just the last one.
+    const { finding: prev } = await must(db.from("runs").select("finding").eq("id", n.run_id).single()) as Any;
+    const finding = prev?.checks && mine.verdict !== "survives" && passed(prev) > passed(mine)
+      ? { ...prev, tried: mine.tried, rivals: [...ideas.map(brief), ...[...st.dead].reverse()].filter((r: Any) => r.claim !== prev.claim).slice(0, 6) }
+      : mine;
     await must(db.from("runs").update({ finding }).eq("id", n.run_id)); // keep the best so far, whatever happens next
     if (finding.verdict === "survives") return endRun(n, "survived", finding);
     const { max_cycles } = await must(db.from("runs").select("max_cycles").eq("id", n.run_id).single()) as Any;
@@ -246,7 +256,7 @@ Deno.serve(async (req) => {
     (globalThis as any).EdgeRuntime.waitUntil(work(body.node_id));
     return json({ ok: true }, 202);
   }
-  const tidy = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const tidy = (v: unknown, max: number) => String(v ?? "").replace(/[<>\s]+/g, " ").trim().slice(0, max);
   const limits = (m: string) =>
     m.includes("BUSY") ? json({ error: "Ten labs are running right now. Try again in a minute, or watch one of them." }, 429)
     : m.includes("DAILY_LIMIT") ? json({ error: "Today's labs are used up. You can still explore the finished ones." }, 429)
