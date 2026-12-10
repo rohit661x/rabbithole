@@ -70,7 +70,7 @@ function Dig({ seen, finished }: { seen: Node[]; finished: boolean }) {
   const { wide, spots, ways, knots, win } = useMemo(() => plan(w), [w]);
   const live = new Map(seen.map((n) => [n.id, n]));
   return (
-    <div className="dig" ref={box} role="img" aria-label={`Replay of a real lab run. ${losers.length} ideas failed review, the lab wrote itself new rules, then one idea passed every check.`}>
+    <div className="dig" ref={box} role="img" aria-label={`Replay of a real lab run. ${losers.length} ideas failed review, the environment adapted its rules and team, then one idea passed every check.`}>
       <svg className="ways" aria-hidden="true">
         {wide && win && finished && <path className="way out" pathLength={1} d={`M${win.x},${win.y}V8`} />}
         {ways.filter((l) => live.has(l.id)).map((l, i) => <path key={l.id + i} className={`way ${l.kind} ${live.get(l.id)!.status}`} pathLength={1} d={l.d} />)}
@@ -83,7 +83,7 @@ function Dig({ seen, finished }: { seen: Node[]; finished: boolean }) {
         return (
           <div key={n.id} className={`digger ${n.role} ${n.status} ${won && wide ? "gone" : ""}`} style={{ left: p.x, top: p.y }}>
             <span className="den"><Rabbit />{n.role === "explorer" && used && <i className="held"><Instrument id={toolId(used.title)} /></i>}</span>
-            <b>{n.role === "learner" ? "Rewrites itself" : n.title}</b>
+            <b>{n.role === "learner" ? "Recursively adapts" : n.title}</b>
             {n.role === "explorer" && used && <small>{n.status === "done" ? `${countPapers(toolsOf(n.id, seen))} papers, ${used.title}` : `Searching ${used.title}`}</small>}
             {n.role === "skeptic" && (checks ? <span className="ticks">{checks.map((c) => <i key={c.name} className={c.pass ? "yes" : "no"}>{c.pass ? "✓" : "✕"}</i>)}</span> : <small>Under review</small>)}
             {n.role === "learner" && n.output?.lessons && <span className="slip"><strong>New rule</strong>{n.output.lessons[0]}</span>}
@@ -111,7 +111,7 @@ function Caption({ seen, finished, onReplay, onExplore }: { seen: Node[]; finish
     <div className={`caption ${tone}`}>
       <ol className="cycle">
         <li className={round === 1 && !taught ? "on" : "past"}><b>Version 1</b><span>{taught || dead || round > 1 ? `${losers.length} of ${losers.length} ideas failed` : "Running"}</span></li>
-        <li className={`turn ${taught && round === 1 ? "on" : round > 1 ? "past" : ""}`}><b>Rewrites itself</b><span>{round > 1 || taught?.status === "done" ? `${teacher.output!.lessons!.length} new rules, new team` : taught ? "Learning why" : "Only if all fail"}</span></li>
+        <li className={`turn ${taught && round === 1 ? "on" : round > 1 ? "past" : ""}`}><b>Recursively adapts</b><span>{round > 1 || taught?.status === "done" ? `${teacher.output!.lessons!.length} new rules, new team` : taught ? "Learning why" : "Only if all fail"}</span></li>
         <li className={finished ? "on good" : round > 1 ? "on" : ""}><b>Version {last}</b><span>{finished ? "1 idea survived" : round > 1 ? "Running" : "Not built yet"}</span></li>
       </ol>
       <p className="real"><span>Replay of a real run</span><button onClick={onExplore}>Explore this lab</button>{finished && <button onClick={onReplay}>Play again</button>}</p>
@@ -152,10 +152,10 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
     <main className="cross">
       <section className="sky">
         <header><span className="brand"><Rabbit />Rabbithole</span><nav>{here > 1 && <span className="here">{here} people here now</span>}<a href="#labs">Other labs</a></nav></header>
-        <h1>Ask a question. Get a research environment that rewrites itself.</h1>
+        <h1>Ask a question. Get a research environment that recursively adapts.</h1>
         <div className="pitch">
           <div>
-            <p className="lead">Rabbithole builds AI agents, tools and checks around your question and runs them on real papers. When every idea fails, it rewrites its own rules and team and runs again, until an idea survives review or its cycles run out.</p>
+            <p className="lead">Rabbithole builds AI agents, tools and checks around your question. They read real papers and put rival ideas through review. If every idea fails, the environment changes its own rules and team and runs again. The checks never change.</p>
             <Ask typed={typed} onStart={onStart} big />
           </div>
           <Caption seen={seen} finished={finished} onReplay={onReplay} onExplore={onExplore} />
@@ -169,9 +169,9 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer l1">
         <Tunnel from={50} to={94} />
         <div className="in">
-          <h2>First, it builds itself around your question</h2>
+          <h2>First, it builds an environment around your question</h2>
           <blockquote>{run.question}</blockquote>
-          <p className="say">{it("team")}. For this run it set {lab.checks.length} checks that every idea must pass. It can rewrite its rules and its team, but never these.</p>
+          <p className="say">{it("team")}. For this run it set {lab.checks.length} checks that every idea must pass. It can change its rules and its team, but never these.</p>
           <ol className="stakes">{lab.checks.map((c) => <li key={c.name}><b>{checkName(c.name)}</b>{c.question}</li>)}</ol>
         </div>
       </section>
@@ -204,7 +204,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer l4">
         <Tunnel from={94} to={94} />
         <div className="in">
-          <h2>So it rewrites itself</h2>
+          <h2>So it recursively adapts</h2>
           <p className="say">{can("learn")?.does}.</p>
           <ol className="slab">{teacher.output!.lessons!.map((l, i) => <li key={l}><span>New rule {i + 1}</span>{l}</li>)}</ol>
           <div className="versions">
