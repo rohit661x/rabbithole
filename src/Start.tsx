@@ -47,7 +47,7 @@ export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void;
   if (!area) return (
     <div className="ask">
       <h1>What are you curious about?</h1>
-      <p className="lede">Name any research area. Rabbithole narrows it down with you, writes a spec, then opens a lab of AI agents that learns from its failures until it finds something new.</p>
+      <p className="lede">Name any research area. Rabbithole narrows it down with you, writes a spec, then opens a lab of AI agents that read real papers, invent new ideas and learn from every idea that fails.</p>
       {field("Try coral reefs or jet lag", "Research area", "Dig in")}
       <p className="note" role="status">{note}</p>
       <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => step(i, [])}>{i}</button>)}</div>
@@ -58,7 +58,7 @@ export function Start({ onDraft, onSpec }: { onDraft: (d: Draft | null) => void;
       <ol className="funnel">{[area, ...turns.map((t) => t.a)].map((c, i) => <li key={i} style={{ marginInline: `${i * 18}px` }}>{c}</li>)}</ol>
       <div aria-live="polite">
         {busy === "thinking" && <h1 className="wait">Finding the interesting edges</h1>}
-        {busy === "writing" && <><h1 className="wait">Writing your spec</h1><p className="lede">Choosing specialists, paper sources and the checks an expert in this field would insist on.</p></>}
+        {busy === "writing" && <><h1 className="wait">Writing your spec</h1><p className="lede">Choosing specialists, paper sources and pass or fail checks made for this field.</p></>}
         {ask && <h1>{ask.question}</h1>}
       </div>
       {ask && <>

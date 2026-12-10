@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Finding, Node, Run } from "./data";
+import { checkName, type Finding, type Node, type Run } from "./data";
 import { place, type Placed } from "./layout";
 
 export function Rabbit({ asleep }: { asleep?: boolean }) {
@@ -18,7 +18,7 @@ const state = (n: Node) =>
   n.status === "running" || n.status === "queued" ? doing[n.role]
   : n.status === "waiting" ? "Waiting below"
   : n.status === "killed" ? "Failed review" : n.status === "failed" ? "Came back empty"
-  : n.role === "skeptic" ? "Passed every check" : n.role === "synthesizer" ? "Proposed rival ideas" : n.role === "director" ? "Lab designed" : n.role === "learner" ? "Rewrote its own lab" : "Found a gap";
+  : n.role === "skeptic" ? "Passed every check" : n.role === "synthesizer" ? "Proposed rival ideas" : n.role === "director" ? "Lab designed" : n.role === "learner" ? "Updated team and rules" : "Found a gap";
 
 export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: Node[]; showFinding: boolean; onFinding: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -68,7 +68,7 @@ function Agent({ p, open, onOpen }: { p: Placed; open: boolean; onOpen: () => vo
       <span className="name">{n.title}</span>
       <span className="doing">{state(n)}</span>
       {n.role === "skeptic" && !!n.output?.checks?.length && <span className="marks" aria-label={`${n.output.checks.filter((c) => c.pass).length} of ${n.output.checks.length} checks passed`}>{n.output.checks.map((c) => <i key={c.name} className={c.pass ? "pass" : "fail"} />)}</span>}
-      {n.role !== "skeptic" && p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} ${papers === 1 ? "paper" : "papers"} read`}</span>}
+      {n.role !== "skeptic" && p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} ${papers === 1 ? "paper" : "papers"} found`}</span>}
     </button>
   );
 }
@@ -97,7 +97,7 @@ function Detail({ n, tools, onClose }: { n: Node; tools: Node[]; onClose: () => 
 }
 
 const Checks = ({ list }: { list: { name: string; pass: boolean; note: string }[] }) => (
-  <ul className="checks">{list.map((c) => <li key={c.name} className={c.pass ? "pass" : "fail"}><b>{c.name}</b><span>{c.note}</span></li>)}</ul>
+  <ul className="checks">{list.map((c) => <li key={c.name} className={c.pass ? "pass" : "fail"}><b>{checkName(c.name)}</b><span>{c.note}</span></li>)}</ul>
 );
 
 function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => void }) {
@@ -105,19 +105,19 @@ function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => v
   const [copied, setCopied] = useState(false);
   return (
     <article className={`finding ${won ? "won" : ""}`}>
-      <p className="stamp">{won ? `Passed all ${f.checks?.length ?? 0} checks${(f.tried ?? 0) > 1 ? `, after ${f.tried} ideas in ${f.cycle} ${f.cycle === 1 ? "cycle" : "cycles"}` : ""}` : "Nothing passed every check. This came closest."}</p>
+      <p className="stamp">{won ? `Passed all ${f.checks?.length ?? 0} AI review checks${(f.tried ?? 0) > 1 ? `, after ${f.tried} ideas in ${f.cycle} ${f.cycle === 1 ? "cycle" : "cycles"}` : ""}` : "Nothing passed every check. This came closest."}</p>
       <h2>{f.claim}</h2>
       <p>{f.why}</p>
       {!!f.checks?.length && <Checks list={f.checks} />}
       <div className="cols">
-        <section><h4>Built on</h4><ul>{f.evidence.map((e) => <li key={e.url}><Paper p={e} /><span>{e.adds}</span></li>)}</ul></section>
+        <section><h4>Related papers</h4><ul>{f.evidence.map((e) => <li key={e.url}><Paper p={e} /><span>{e.adds}</span></li>)}</ul></section>
         <section>
           <h4>How to prove it wrong</h4><p>{f.test}</p>
           {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
         </section>
       </div>
-      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : r.failed?.length ? `failed: ${r.failed.join(", ").toLowerCase()}.` : "failed review."}</li>)}</ul></div>}
-      <p className="fine">{won ? "A hypothesis worth testing, not a proven result. The agents read abstracts, so check the papers before you build on it." : "Research often ends here. Launch the area again and the lab will try a different route."}</p>
+      {!!f.rivals?.length && <div className="rivals"><h4>Other ideas it tried</h4><ul>{f.rivals.map((r) => <li key={r.claim}><b>{r.name}</b> {r.verdict === "survives" ? "passed too, but was less interesting to test." : r.failed?.length ? `failed: ${r.failed.map(checkName).join(", ").toLowerCase()}.` : "failed review."}</li>)}</ul></div>}
+      <p className="fine">{won ? `A hypothesis worth testing, not a proven result. The reviewer compared it with ${f.checked} paper abstracts, so search further before you build on it.` : "Research often ends here. Launch the area again and the lab will try a different route."}</p>
       <button className="share" onClick={() => { onShow(); setCopied(true); }}>{copied ? "Link copied" : "Copy link to this lab"}</button>
     </article>
   );

@@ -6,6 +6,8 @@ export const supabase = createClient(url, key);
 
 export type Status = "queued" | "running" | "waiting" | "done" | "killed" | "failed";
 export type PaperRef = { title: string; year: number | null; url: string };
+// Earlier labs stored this check under a name that promised too much.
+export const checkName = (n: string) => (n === "Not already published" ? "No match in our search" : n);
 export type Check = { name: string; pass: boolean; note: string };
 export type Lab = { name: string; mission: string; question?: string; in_scope?: string[]; out_of_scope?: string[]; checks: { name: string; question: string }[]; team: { title: string; brief: string; query?: string; source?: string }[]; lessons: string[] };
 export type Finding = {

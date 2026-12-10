@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Node, Run } from "./data";
+import { checkName, type Node, type Run } from "./data";
 
 const ms = (s: string) => new Date(s).getTime();
 const clock = (t: number) => { const s = Math.max(0, Math.round(t / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
@@ -44,7 +44,7 @@ export function Trace({ seen, all, live }: { seen: Node[]; all: Node[]; live: bo
 const said = (n: Node): string | null =>
   n.role === "explorer" && n.output?.gap ? n.output.gap
   : n.role === "synthesizer" && n.output?.candidates ? `Proposed ${n.output.candidates.map((c) => c.name).join(", ")}.`
-  : n.role === "skeptic" && n.output?.checks ? (n.status === "killed" ? `Failed: ${n.output.checks.filter((c) => !c.pass).map((c) => c.name.toLowerCase()).join(", ") || "could not be checked"}.` : "Passed every check.")
+  : n.role === "skeptic" && n.output?.checks ? (n.status === "killed" ? `Failed: ${n.output.checks.filter((c) => !c.pass).map((c) => checkName(c.name).toLowerCase()).join(", ") || "could not be checked"}.` : "Passed every check.")
   : n.role === "learner" && n.output?.lessons ? `New rule: ${n.output.lessons[0]}`
   : n.output?.error ?? null;
 
@@ -55,7 +55,7 @@ export function Stats({ run, seen, version }: { run: Run; seen: Node[]; version:
   const rows: [string, string][] = [
     ["Running for", clock((run.finished_at ? ms(run.finished_at) : now) - from)], ["Cycle", `${version} of ${run.max_cycles}`],
     ["Agents", String(seen.length - tools.length)], ["Searches", String(tools.length)],
-    ["Papers read", String(tools.reduce((s, t) => s + (t.output?.count ?? 0), 0))], ["Tokens", run.tokens > 999 ? `${Math.round(run.tokens / 1000)}k` : String(run.tokens)],
+    ["Papers found", String(tools.reduce((s, t) => s + (t.output?.count ?? 0), 0))], ["Tokens", run.tokens > 999 ? `${Math.round(run.tokens / 1000)}k` : String(run.tokens)],
   ];
   return <dl className="stats">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }

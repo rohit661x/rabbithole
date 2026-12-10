@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { loadFeatured, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
+import { checkName, loadFeatured, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
@@ -39,7 +39,7 @@ function LabPanel({ run, seen, version, note, onNew }: { run: Run; seen: Node[];
       <Stats run={run} seen={seen} version={version} />
       <div className="tabs" role="tablist">{(["Activity", "Spec", "Playbook"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}{t === "Playbook" && lessons.length > 0 && <span>{lessons.flatMap((l) => l.list).length}</span>}</button>)}</div>
       {tab === "Activity" && <Feed seen={seen} />}
-      {tab === "Spec" && <><h2>Checks every idea must pass</h2><ul className="gates">{lab.checks.map((c) => <li key={c.name}><b>{c.name}</b><span>{c.question}</span></li>)}</ul><h2>Team, version {version}</h2><ul className="gates">{lab.team.map((t) => <li key={t.title}><b>{t.title}</b><span>{t.brief}</span></li>)}</ul></>}
+      {tab === "Spec" && <><h2>Checks every idea must pass</h2><ul className="gates">{lab.checks.map((c) => <li key={c.name}><b>{checkName(c.name)}</b><span>{c.question}</span></li>)}</ul><h2>Team, version {version}</h2><ul className="gates">{lab.team.map((t) => <li key={t.title}><b>{t.title}</b><span>{t.brief}</span></li>)}</ul></>}
       {tab === "Playbook" && (lessons.length ? <><p className="team">Rules this lab wrote for itself after its ideas failed.</p><ul className="lessons">{lessons.flatMap(({ n, list }) => list.map((l) => <li key={l}><em>Version {n.round + 1}</em>{l}</li>))}</ul></> : <p className="team">{run.status === "running" ? "Empty so far. The lab writes a rule each time its ideas fail." : "Empty. An idea passed before the lab had to learn."}</p>)}
       <button className="new" onClick={onNew}>Start another</button><p className="note" role="status">{note}</p>
     </div>
