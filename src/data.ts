@@ -26,8 +26,10 @@ export type Run = {
 };
 
 const NODE = "id,run_id,parent_id,depth,round,title,brief,role,status,output,created_at,finished_at";
-export const loadNodes = async (id: string) => ((await supabase.from("nodes").select(NODE).eq("run_id", id).order("created_at")).data ?? []) as unknown as Node[];
-export const loadRun = async (id: string) => (await supabase.from("runs").select().eq("id", id).maybeSingle()).data as Run | null;
+// A dropped request is not a missing lab, so let it throw. 22P02 is a malformed id, which really is missing.
+const ok = <T,>({ data, error }: { data: T; error: { code?: string; message: string } | null }) => { if (error && error.code !== "22P02") throw new Error(error.message); return data; };
+export const loadNodes = async (id: string) => (ok(await supabase.from("nodes").select(NODE).eq("run_id", id).order("created_at")) ?? []) as unknown as Node[];
+export const loadRun = async (id: string) => ok(await supabase.from("runs").select().eq("id", id).maybeSingle()) as Run | null;
 export const loadRecent = async () => ((await supabase.from("runs").select("id,question,status,version").in("status", ["running", "survived", "exhausted"]).not("lab", "is", null).order("created_at", { ascending: false }).limit(12)).data ?? []) as unknown as Run[];
 export async function loadFeatured() {
   const { data } = await supabase.from("runs").select().eq("status", "survived").not("lab", "is", null).order("featured", { ascending: false }).order("created_at", { ascending: false }).limit(1);

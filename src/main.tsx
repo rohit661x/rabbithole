@@ -53,6 +53,7 @@ function App() {
   const [recent, setRecent] = useState<Run[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [opening, setOpening] = useState(false);
+  const [line, setLine] = useState<string | null>(null); // waiting for a free spot
   const [note, setNote] = useState("");
   const [missing, setMissing] = useState(false);
   const [here, setHere] = useState(0);
@@ -69,15 +70,19 @@ function App() {
       setRun(r); setNodes(n);
       return r;
     };
-    if (!id) { loadFeatured().then((r) => { if (r && !off) pull(r.id); }); return () => { off = true; }; }
+    if (!id) { loadFeatured().then((r) => { if (r && !off) pull(r.id).catch(() => {}); }); return () => { off = true; }; }
     let timer = 0;
-    const tick = async () => { const r = await pull(id); if (!off && (r?.status === "running" || r?.status === "draft")) timer = window.setTimeout(tick, 4000); };
+    const tick = async () => {
+      let again = true;
+      try { const r = await pull(id); again = r?.status === "running" || r?.status === "draft"; } catch { /* connection blip: keep trying */ }
+      if (!off && again) timer = window.setTimeout(tick, 4000);
+    };
     tick();
     const care = setInterval(() => { if (!document.hidden) nudge(); }, 45000);
     const ch = supabase.channel(`dig-${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "nodes", filter: `run_id=eq.${id}` }, ({ new: n }) =>
-        setNodes((all) => { const x = n as Node; return all.some((o) => o.id === x.id) ? all.map((o) => (o.id === x.id ? x : o)) : [...all, x]; }))
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "runs", filter: `id=eq.${id}` }, ({ new: r }) => setRun(r as Run))
+        setNodes((all) => { const x = n as Node; return all.some((o) => o.id === x.id) ? all.map((o) => (o.id === x.id ? { ...o, ...x } : o)) : [...all, x]; }))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "runs", filter: `id=eq.${id}` }, ({ new: r }) => setRun((old) => { const x = r as Run; return { ...old, ...x, lab: x.lab ?? old?.lab ?? null, finding: x.finding ?? old?.finding ?? null }; })) // large unchanged columns can be missing from an update
       .subscribe();
     return () => { off = true; clearTimeout(timer); clearInterval(care); supabase.removeChannel(ch); };
   }, [id]);
@@ -99,8 +104,14 @@ function App() {
 
   const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setNote(""); setDraft(null); setFresh((f) => f + 1); scrollTo(0, 0); };
   const open = async () => {
-    setOpening(true); setNote("");
-    try { await openLab(run!.id); setRun((await loadRun(run!.id)) ?? run); } catch (e) { setNote((e as Error).message); } finally { setOpening(false); }
+    const rid = run!.id;
+    setOpening(true); if (line !== rid) setNote("");
+    try { await openLab(rid); setLine(null); const r = await loadRun(rid).catch(() => null); if (r) setRun((old) => (old?.id === rid ? r : old)); }
+    catch (e) {
+      const m = (e as Error).message, full = m.startsWith("Ten labs");
+      setLine(full ? rid : null);
+      setNote(full ? "Ten labs are digging right now. Keep this page open and yours will start when a spot frees up, or watch one below." : m);
+    } finally { setOpening(false); }
   };
   const share = async () => {
     try { await navigator.clipboard.writeText(`${location.origin}/?dig=${run!.id}`); setNote("Link copied."); } catch { setNote(`${location.origin}/?dig=${run!.id}`); }
@@ -111,6 +122,11 @@ function App() {
   const version = Math.max(1, ...seen.filter((n) => n.role === "learner" && n.status === "done").map((n) => n.round + 1));
   const papers = seen.reduce((s, n) => s + (n.role === "tool" ? n.output?.count ?? 0 : 0), 0);
   const spec = id && run?.status === "draft";
+  useEffect(() => {
+    if (!spec || line !== id) return;
+    const t = setInterval(open, 10000);
+    return () => clearInterval(t);
+  }, [spec, line, id]);
 
   return (
     <main className={id ? "inside" : ""}>
@@ -120,7 +136,7 @@ function App() {
           : spec ? <div className="ask"><h1>Your spec is ready</h1><p className="lede">This is the whole lab: what it looks for, who is on the team and what counts as a pass. Open it and the agents start digging.</p><button className="open" disabled={opening} onClick={open}>{opening ? "Opening" : "Open the lab"}</button><p className="note" role="status">{note}</p><button className="quiet" onClick={() => go(null)}>Start over</button></div>
           : run?.lab ? <LabPanel run={run} seen={seen} version={version} note={note} onNew={() => go(null)} />
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
-        {!draft && !spec && recent.length > 0 && <div className="field">
+        {!draft && (!spec || line === id) && recent.length > 0 && <div className="field">
           <h2>Labs from the room</h2>
           <ul>{recent.map((r) => <li key={r.id}><button className={r.id === id ? "on" : ""} onClick={() => go(r.id)}><span>{r.question}</span><em className={r.status}>{r.status === "running" ? `Cycle ${r.version} running` : r.status === "survived" ? "Idea passed" : "None passed"}</em></button></li>)}</ul>
         </div>}
