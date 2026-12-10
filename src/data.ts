@@ -1,4 +1,5 @@
 import { createClient, type Session } from "@supabase/supabase-js";
+import saved from "./featured.json";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_KEY as string;
@@ -42,10 +43,8 @@ export async function loadMine() {
     return ((data ?? []) as unknown as { runs: Run | null }[]).flatMap((m) => m.runs ?? []);
   } catch { return []; }
 }
-export async function loadFeatured() {
-  const { data } = await supabase.from("runs").select().eq("status", "survived").not("lab", "is", null).order("featured", { ascending: false }).order("created_at", { ascending: false }).limit(1);
-  return (data?.[0] ?? null) as Run | null;
-}
+// A real finished run, saved with the page so the homepage replay starts at once instead of waiting on the database.
+export const featured = saved as unknown as { run: Run; nodes: Node[] };
 // A silent account, made only when a spec is written: one room shares an address, and sign-ups are limited.
 let joining: Promise<Session | null> | null = null;
 async function join() {
