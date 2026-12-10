@@ -6,7 +6,14 @@ const clean = (s: string) =>
   s.replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
-const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(12000) });
+const get = async (url: string) => {
+  const ask = () => fetch(url, { signal: AbortSignal.timeout(12000) });
+  const r = await ask();
+  if (r.status !== 429 || url.includes("openalex")) return r; // OpenAlex answers 429 when the day's allowance is gone, so waiting is no use
+  await r.body?.cancel();
+  await new Promise((done) => setTimeout(done, 900 + Math.random() * 1600)); // several reviewers search at once
+  return ask();
+};
 
 async function arxiv(q: string): Promise<Paper[]> {
   const terms = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length > 2).slice(0, 6);
@@ -62,10 +69,15 @@ async function pubmed(q: string): Promise<Paper[]> {
 
 // Open datasets an idea could be tested on. Not prior work, so it never stands in for a paper search.
 export async function datasets(q: string): Promise<Paper[]> {
-  const r = await get(`https://api.datacite.org/dois?query=${encodeURIComponent(q)}&resource-type-id=dataset&page%5Bsize%5D=6`);
+  // Asking for every word finds nothing, so ask for the subject and any of the rest.
+  const [subject, ...rest] = q.replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(and|or|not|the|data|dataset|datacite)$/i.test(w));
+  if (!subject) return [];
+  const query = rest.length ? `${subject} AND (${rest.join(" OR ")})` : subject;
+  const r = await get(`https://api.datacite.org/dois?query=${encodeURIComponent(query)}&resource-type-id=dataset&page%5Bsize%5D=6`);
   if (!r.ok) throw new Error(`DataCite ${r.status}`);
   // deno-lint-ignore no-explicit-any
-  return ((await r.json()).data as any[]).map((d) => d.attributes).filter((a) => a.titles?.[0]?.title).map((a) => ({
+  const found = ((await r.json()).data as any[]).map((d) => d.attributes).filter((a) => a.titles?.[0]?.title);
+  return [...new Map(found.map((a) => [a.titles[0].title, a])).values()].map((a) => ({ // versions share a title
     key: `doi:${a.doi.toLowerCase()}`, title: clean(a.titles[0].title), year: a.publicationYear ?? null,
     url: `https://doi.org/${a.doi}`, source: "DataCite", abstract: clean(a.descriptions?.[0]?.description ?? ""),
   }));
@@ -78,7 +90,7 @@ export const toolName: Record<Source, string> = { arxiv: "arXiv", crossref: "Cro
 export async function search(q: string, first: Source): Promise<{ used: Source; papers: Paper[]; ok: boolean }> {
   q = q.replace(/\b(arxiv|crossref|openalex|pubmed|datacite)\b:?/gi, " ").replace(/\s+/g, " ").trim(); // agents sometimes name the index inside the query
   let answered: Source | null = null;
-  for (const s of [first, ...(["crossref", "arxiv", "openalex"] as Source[]).filter((x) => x !== first)]) {
+  for (const s of [first, ...(["crossref", "arxiv", "pubmed", "openalex"] as Source[]).filter((x) => x !== first)]) {
     try {
       const papers = (await tools[s](q)).filter((p) => p.abstract); // agents judge abstracts, so a bare title is no use
       answered ??= s;

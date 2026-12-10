@@ -82,7 +82,7 @@ test("reaches OpenAlex when the other two fail, and rebuilds its abstract in ord
 test("reports ok:false when every index fails", async () => {
   const called = network({ [ARXIV]: status(500), [OPENALEX]: status(429) });
   assert.deepEqual(await search("anything", "openalex"), { used: "openalex", papers: [], ok: false });
-  assert.deepEqual(called, [OPENALEX, CROSSREF, ARXIV]);
+  assert.deepEqual(called, [OPENALEX, CROSSREF, ARXIV, "eutils.ncbi.nlm.nih.gov"]);
 });
 
 test("an index that answers with nothing is not a failure", async () => {
