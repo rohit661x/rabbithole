@@ -16,6 +16,15 @@ You say what you are curious about. Rabbithole narrows it with two questions, wr
 - Papers shown to people come only from search results, never from model text.
 - Plain words on screen. Warm, playful, soil and rabbits. No generic dark dashboard.
 
+## Where things stand
+
+- **Submission repo, and the one to work from:** https://github.com/rohit661x/rabbithole-lab. The original, `rabbithole`, gets the same pushes. Always pull `main` first, because it moves quickly tonight.
+- **Homepage:** the version with subject buttons, editable examples, "Featured lab replay" and the three-lab list is merged.
+- **Result card:** the winning rabbit leaps out, then the card shows what changed between the first and last version (`src/learned.ts`).
+- **Guest accounts:** a visitor gets a silent anonymous Supabase account when a spec is written, never on page load. "Your labs" lists what they made. `my_labs` is readable only by its owner, and only the Edge Function writes it. Labs themselves are public.
+- **Prior-work check:** the reviewer runs three searches and fails an idea if a paper already reports the same cause and outcome. On screen the check is called "No match in our search".
+- **Not proven:** a lab running for hours, or a full room using the app at once.
+
 ## Map
 
 | Path | What it does |
@@ -26,13 +35,16 @@ You say what you are curious about. Rabbithole narrows it with two questions, wr
 | `src/Start.tsx`, `src/Spec.tsx` | The guided questions and the spec document |
 | `src/Hole.tsx`, `src/layout.ts` | The tree of agents and the finding card |
 | `src/Telemetry.tsx` | Trace, stats and activity feed |
-| `src/main.tsx`, `src/data.ts` | Page shell, realtime, replay of a finished run on the home page |
+| `src/main.tsx`, `src/data.ts` | Page shell, lab lists, guest sign-in, realtime, replay of a finished run on the home page |
+| `src/learned.ts` | Works out which check improved and which rule goes with it |
+| `scripts/check-access.mjs` | Proves the access rules on the live project |
 
 Flow: `narrow` twice, `spec` saves a draft run, `open` starts it, then the director loops through explore, synth, attack and learn.
 
 ## Working together
 
-- `main` deploys to a live audience. Reviewers do not push, deploy, run migrations or touch secrets. Claude Code integrates changes.
+- Every push to `main` deploys to a live audience. Collaborators do not push, deploy, run migrations or touch secrets. Claude Code integrates changes.
+- To propose a change, start from the latest `main` and hand over a patch (`git diff > change.patch`), naming the commit it is based on.
 - Put a review in `reviews/<your-model>.md` (ignored by git), or paste it back to the owner.
 - For each point give: what is wrong, where (file and line, or screen), how you know, the smallest fix, and minutes to do it. Rank by effect on a first-time voter or a judge. Say what you did not check.
 - Opening a lab costs the owner money. Launch one at most.
