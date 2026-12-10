@@ -48,7 +48,7 @@ function App() {
       setRun(r); setNodes(n);
       return r;
     };
-    if (!id) { loadFeatured().then((r) => r && !off && pull(r.id)); return () => { off = true; }; }
+    if (!id) { loadFeatured().then((r) => { if (r && !off) pull(r.id); }); return () => { off = true; }; }
     let timer = 0;
     const tick = async () => { const r = await pull(id); if (!off && r?.status === "running") timer = window.setTimeout(tick, 4000); };
     tick();
