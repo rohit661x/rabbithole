@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { checkName, loadFeatured, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
+import { checkName, countPapers, loadFeatured, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
@@ -15,7 +15,7 @@ function useReplay(run: Run | null, nodes: Node[], on: boolean) {
   useEffect(() => {
     if (!on || !run || !nodes.length) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setT(1); return; }
-    const began = performance.now(), PLAY = 15000;
+    const began = performance.now(), PLAY = 9000;
     const id = setInterval(() => setT(Math.min(1, (performance.now() - began) / PLAY)), 120); // play once, then rest on the result
     return () => clearInterval(id);
   }, [on, run?.id, nodes.length]);
@@ -120,7 +120,7 @@ function App() {
   const { seen, finished } = useReplay(run, nodes, !id);
   const agents = seen.filter((n) => n.role !== "tool").length;
   const version = Math.max(1, ...seen.filter((n) => n.role === "learner" && n.status === "done").map((n) => n.round + 1));
-  const papers = seen.reduce((s, n) => s + (n.role === "tool" ? n.output?.count ?? 0 : 0), 0);
+  const papers = countPapers(seen);
   const spec = id && run?.status === "draft";
   useEffect(() => {
     if (!spec || line !== id) return;
@@ -151,7 +151,7 @@ function App() {
             </div>
             <Hole key={run.id} run={run} nodes={seen} showFinding={finished} onFinding={share} />
             <Trace seen={seen} all={nodes} live={run.status === "running"} />
-          </> : <div className="empty">{missing ? "" : id ? "Opening the lab" : "No labs yet. Yours could be the first."}</div>}
+          </> : <div className="empty">{missing ? "" : id ? "Opening the lab" : "Waking the rabbits"}</div>}
       </section>
     </main>
   );

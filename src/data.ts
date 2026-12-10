@@ -48,3 +48,6 @@ export const narrow = (area: string, turns: Turn[]) => call<{ question: string; 
 export const writeSpec = (area: string, turns: Turn[]) => call<{ run_id: string }>({ action: "spec", area, turns }).then((b) => b.run_id);
 export const nudge = () => call({ action: "nudge" }).catch(() => {});
 export const openLab = (run_id: string) => call({ action: "open", run_id });
+
+// Different searches find the same paper, so count each one once.
+export const countPapers = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.role === "tool" ? n.output?.papers ?? [] : []).map((p) => p.url))).size;

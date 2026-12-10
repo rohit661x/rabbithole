@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { checkName, type Node, type Run } from "./data";
+import { checkName, countPapers, type Node, type Run } from "./data";
 
 const ms = (s: string) => new Date(s).getTime();
 const clock = (t: number) => { const s = Math.max(0, Math.round(t / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
@@ -55,7 +55,7 @@ export function Stats({ run, seen, version }: { run: Run; seen: Node[]; version:
   const rows: [string, string][] = [
     ["Running for", clock((run.finished_at ? ms(run.finished_at) : now) - from)], ["Cycle", `${version} of ${run.max_cycles}`],
     ["Agents", String(seen.length - tools.length)], ["Searches", String(tools.length)],
-    ["Papers found", String(tools.reduce((s, t) => s + (t.output?.count ?? 0), 0))], ["Tokens", run.tokens > 999 ? `${Math.round(run.tokens / 1000)}k` : String(run.tokens)],
+    ["Papers found", String(countPapers(tools))], ["Tokens", run.tokens > 999 ? `${Math.round(run.tokens / 1000)}k` : String(run.tokens)],
   ];
   return <dl className="stats">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
