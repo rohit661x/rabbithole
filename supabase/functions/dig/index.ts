@@ -247,6 +247,17 @@ async function work(node_id: string) {
   }
 }
 
+// Save the lab to the visitor's list. The user comes from their verified token, never from the request body,
+// and a visitor with no account still gets their lab.
+async function remember(req: Request, run_id: string) {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (token.split(".").length !== 3) return;
+  try {
+    const { data } = await db.auth.getUser(token);
+    if (data.user) await must(db.from("my_labs").insert({ user_id: data.user.id, run_id }));
+  } catch (e) { console.warn("could not save to the visitor's list", String(e)); }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const body = await req.json().catch(() => ({}));
@@ -273,6 +284,7 @@ Deno.serve(async (req) => {
       if (!lab) return json({ error: refusal }, 400);
       const run = await must(db.from("runs").insert({ question: lab.question, status: "draft", lab }).select("id").single()) as Any;
       await must(db.from("lab_versions").insert({ run_id: run.id, version: 1, config: lab }));
+      await remember(req, run.id);
       return json({ run_id: run.id });
     } catch (e) { console.error(body.action, String(e)); return json({ error: "That took too long. Try again." }, 500); }
   }

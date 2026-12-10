@@ -2,3 +2,11 @@ project_id = "rabbithole"
 
 [functions.dig]
 verify_jwt = false
+
+[auth]
+site_url = "https://rabbithole-psi-ten.vercel.app"
+enable_anonymous_sign_ins = true
+
+# A whole room shares one address, so the default of 30 an hour is too low.
+[auth.rate_limit]
+anonymous_users = 300
