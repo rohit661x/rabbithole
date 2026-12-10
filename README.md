@@ -2,7 +2,7 @@
 
 Name a research area. Rabbithole builds a custom lab of AI agents for it, which learns from every failed idea until one passes all its checks.
 
-Built solo at Supabase Builder Day Toronto, 10 December 2026. Coding started at 5:08 PM, from the start time posted then, and the official start moved to 5:30 PM. A host approved keeping the early code.
+Built solo at Supabase Builder Day Toronto, 10 December 2026. Coding started at 5:08 PM, from the start time posted then, and the official start moved to 5:30 PM. A host approved keeping the early code. This project is published in two repos with the same full history: [rabbithole](https://github.com/rohit661x/rabbithole), the original, and [rabbithole-lab](https://github.com/rohit661x/rabbithole-lab), the copy used for submission.
 
 ## How a dig works
 
