@@ -1,0 +1,114 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Finding, Node, Run } from "./data";
+import { place, type Placed } from "./layout";
+
+export function Rabbit({ asleep }: { asleep?: boolean }) {
+  return (
+    <svg viewBox="0 0 40 44" className="rabbit" aria-hidden="true">
+      <ellipse cx="13.500" cy="12" rx="4" ry="11" transform="rotate(-9 13.500 12)" /><ellipse cx="26.500" cy="12" rx="4" ry="11" transform="rotate(9 26.500 12)" />
+      <circle cx="20" cy="30" r="12" />
+      {asleep ? <path d="M13 30q2.500 2 5 0M22 30q2.500 2 5 0" className="lid" /> : <><circle cx="15.500" cy="29" r="1.800" className="eye" /><circle cx="24.500" cy="29" r="1.800" className="eye" /></>}
+      <ellipse cx="20" cy="34" rx="2" ry="1.400" className="nose" />
+    </svg>
+  );
+}
+
+const doing: Record<Node["role"], string> = { director: "Planning the dig", explorer: "Reading papers", synthesizer: "Connecting the clues", skeptic: "Trying to kill the idea", tool: "Searching" };
+const state = (n: Node) =>
+  n.status === "running" || n.status === "queued" ? doing[n.role]
+  : n.status === "waiting" ? "Waiting for its agents"
+  : n.status === "killed" ? "Killed the idea" : n.status === "failed" ? "Came back empty"
+  : n.role === "skeptic" ? "Could not kill it" : n.role === "synthesizer" ? "Proposed an idea" : n.role === "director" ? "Dig complete" : "Found a gap";
+
+export function Hole({ run, nodes, showFinding, onFinding }: { run: Run; nodes: Node[]; showFinding: boolean; onFinding: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  const [open, setOpen] = useState<string | null>(null);
+  const handsOff = useRef(0);
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(320, e.contentRect.width)));
+    ro.observe(box.current!); return () => ro.disconnect();
+  }, []);
+  const { placed, links, height } = useMemo(() => place(nodes, width), [nodes, width]);
+
+  // Follow the deepest live work, unless the person has taken over scrolling.
+  const deepest = placed.reduce((m, p) => Math.max(m, p.y), 0);
+  useEffect(() => {
+    const el = box.current!;
+    if (Date.now() - handsOff.current < 6000) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: showFinding ? height - 40 : Math.max(0, deepest - el.clientHeight * 0.62), behavior: still ? "auto" : "smooth" });
+  }, [deepest, showFinding, height, run.id]);
+  const grab = () => { handsOff.current = Date.now(); };
+  const picked = placed.find((p) => p.node.id === open)?.node;
+
+  return (
+    <div className="hole-wrap">
+      <div className="hole" ref={box} onWheel={grab} onTouchMove={grab} onKeyDown={grab} tabIndex={0} aria-label="The dig, growing downwards">
+        <div className="soil" style={{ minHeight: height + (showFinding ? 0 : 60) }}>
+          <svg className="roots" width={width} height={height} aria-hidden="true">
+            {links.map((l) => <path key={l.id} d={l.d} pathLength={1} className={`root ${l.to.status}`} />)}
+          </svg>
+          {placed.map((p) => <Agent key={p.node.id} p={p} open={open === p.node.id} onOpen={() => setOpen(open === p.node.id ? null : p.node.id)} />)}
+        </div>
+        {showFinding && run.finding && <FindingCard run={run} f={run.finding} onShow={onFinding} />}
+        {showFinding && run.status === "failed" && <p className="finding failed">{run.error ?? "The dig stopped early."} Try asking it another way.</p>}
+      </div>
+      {picked && <Detail n={picked} tools={placed.find((p) => p.node.id === open)!.tools} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function Agent({ p, open, onOpen }: { p: Placed; open: boolean; onOpen: () => void }) {
+  const { node: n } = p;
+  const papers = p.tools.reduce((s, t) => s + (t.output?.count ?? 0), 0);
+  return (
+    <button className={`agent ${n.role} ${n.status} ${open ? "open" : ""}`} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} onClick={onOpen} aria-expanded={open}>
+      <span className="burrow"><Rabbit asleep={n.status === "waiting"} /></span>
+      <span className="name">{n.title}</span>
+      <span className="doing">{state(n)}</span>
+      {p.tools.length > 0 && <span className="tool">{p.tools.some((t) => t.status === "running") ? `Searching ${p.tools.map((t) => t.title)[0]}` : `${papers} papers read`}</span>}
+    </button>
+  );
+}
+
+const Paper = ({ p }: { p: { title: string; year: number | null; url: string } }) => <a href={p.url} target="_blank" rel="noreferrer">{p.title}{p.year ? ` (${p.year})` : ""}</a>;
+
+function Detail({ n, tools, onClose }: { n: Node; tools: Node[]; onClose: () => void }) {
+  const o = n.output;
+  return (
+    <aside className="detail" aria-label={n.title}>
+      <button className="close" onClick={onClose}>Close</button>
+      <h3>{n.title}</h3>
+      {n.brief && <p className="brief">{n.brief}</p>}
+      {o?.learned && <><h4>What it learned</h4><p>{o.learned}</p></>}
+      {o?.gap && <><h4>The gap it found</h4><p>{o.gap}</p></>}
+      {o?.candidate && <><h4>The idea</h4><p>{o.candidate.claim}</p></>}
+      {o?.reason && <><h4>{n.status === "killed" ? "Why it died" : "Why it survived"}</h4><p>{o.reason}</p></>}
+      {o?.error && <p>{o.error}</p>}
+      {tools.map((t) => (
+        <div key={t.id}><h4>{t.title}: “{t.brief}”</h4><ul>{t.output?.papers?.slice(0, 5).map((p) => <li key={p.url}><Paper p={p} /></li>)}</ul></div>
+      ))}
+    </aside>
+  );
+}
+
+function FindingCard({ run, f, onShow }: { run: Run; f: Finding; onShow: () => void }) {
+  const won = run.status === "survived";
+  return (
+    <article className={`finding ${won ? "won" : ""}`}>
+      <p className="stamp">{won ? `Survived a check against ${f.checked} papers` : "The best idea found, but the skeptic killed it"}</p>
+      <h2>{f.claim}</h2>
+      <p>{f.why}</p>
+      <div className="cols">
+        <section><h4>Built on</h4><ul>{f.evidence.map((e) => <li key={e.url}><Paper p={e} /><span>{e.adds}</span></li>)}</ul></section>
+        <section>
+          <h4>How to prove it wrong</h4><p>{f.test}</p>
+          {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
+        </section>
+      </div>
+      <p className="fine">{won ? "A hypothesis worth testing, not a proven result. The agents read abstracts, so check the papers before you build on it." : f.reason}</p>
+      <button className="share" onClick={onShow}>Copy link to this dig</button>
+    </article>
+  );
+}
