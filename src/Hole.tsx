@@ -127,6 +127,7 @@ function FindingCard({ run, nodes, f, onShow }: { run: Run; nodes: Node[]; f: Fi
         <section><h4>Related papers</h4><ul>{f.evidence.map((e) => <li key={e.url}><Paper p={e} /><span>{e.adds}</span></li>)}</ul></section>
         <section>
           <h4>How to prove it wrong</h4><p>{f.test}</p>
+          {!!f.datasets?.length && <><h4>Open data to start from</h4><ul>{f.datasets.map((d) => <li key={d.url}><Paper p={d} /></li>)}</ul></>}
           {f.closest && <><h4>Closest existing work</h4><p><Paper p={f.closest} /></p><p>{f.closest.difference}</p></>}
         </section>
       </div>

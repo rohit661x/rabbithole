@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { checkName, countPapers, loadFeatured, loadMine, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
+import { checkName, countPapers, featured, loadMine, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
@@ -73,7 +73,7 @@ function App() {
       setRun(r); setNodes(n);
       return r;
     };
-    if (!id) { loadFeatured().then((r) => { if (r && !off) pull(r.id).catch(() => {}); }); return () => { off = true; }; }
+    if (!id) { setRun(featured.run); setNodes(featured.nodes); return; }
     let timer = 0;
     const tick = async () => {
       let again = true;

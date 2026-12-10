@@ -1,6 +1,6 @@
-// The tools agents can pick up: three open paper indexes.
+// The tools agents can pick up: four open paper indexes, and one index of open datasets.
 export type Paper = { key: string; title: string; year: number | null; url: string; source: string; abstract: string };
-export type Source = "arxiv" | "crossref" | "openalex";
+export type Source = "arxiv" | "crossref" | "openalex" | "pubmed";
 
 const clean = (s: string) =>
   s.replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
@@ -43,12 +43,40 @@ async function openalex(q: string): Promise<Paper[]> {
   });
 }
 
-const tools = { arxiv, crossref, openalex };
-export const toolName: Record<Source, string> = { arxiv: "arXiv", crossref: "Crossref", openalex: "OpenAlex" };
+async function pubmed(q: string): Promise<Paper[]> {
+  const base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils", key = Deno.env.get("NCBI_API_KEY"), auth = key ? `&api_key=${key}` : "";
+  const found = await get(`${base}/esearch.fcgi?db=pubmed&retmode=json&retmax=8&sort=relevance&term=${encodeURIComponent(`${q} AND hasabstract`)}${auth}`);
+  if (!found.ok) throw new Error(`PubMed ${found.status}`);
+  const ids: string[] = (await found.json()).esearchresult?.idlist ?? [];
+  if (!ids.length) return [];
+  const r = await get(`${base}/efetch.fcgi?db=pubmed&retmode=xml&id=${ids.join(",")}${auth}`);
+  if (!r.ok) throw new Error(`PubMed ${r.status}`);
+  return (await r.text()).split("<PubmedArticle>").slice(1).map((e) => {
+    const head = e.split("<ReferenceList>")[0]; // cited papers carry ids and titles of their own
+    const tag = (t: string) => clean(head.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? "");
+    const id = tag("PMID"), doi = head.match(/<ArticleId IdType="doi">([^<]+)</)?.[1]?.toLowerCase();
+    const abstract = clean([...head.matchAll(/<AbstractText[^>]*>([\s\S]*?)<\/AbstractText>/g)].map((m) => m[1]).join(" "));
+    return { key: doi ? `doi:${doi}` : `pmid:${id}`, title: tag("ArticleTitle"), year: Number(tag("PubDate").match(/\d{4}/)?.[0]) || null, url: `https://pubmed.ncbi.nlm.nih.gov/${id}/`, source: "PubMed", abstract };
+  }).filter((p) => p.title && p.url.match(/\d\/$/));
+}
+
+// Open datasets an idea could be tested on. Not prior work, so it never stands in for a paper search.
+export async function datasets(q: string): Promise<Paper[]> {
+  const r = await get(`https://api.datacite.org/dois?query=${encodeURIComponent(q)}&resource-type-id=dataset&page%5Bsize%5D=6`);
+  if (!r.ok) throw new Error(`DataCite ${r.status}`);
+  // deno-lint-ignore no-explicit-any
+  return ((await r.json()).data as any[]).map((d) => d.attributes).filter((a) => a.titles?.[0]?.title).map((a) => ({
+    key: `doi:${a.doi.toLowerCase()}`, title: clean(a.titles[0].title), year: a.publicationYear ?? null,
+    url: `https://doi.org/${a.doi}`, source: "DataCite", abstract: clean(a.descriptions?.[0]?.description ?? ""),
+  }));
+}
+
+const tools = { arxiv, crossref, openalex, pubmed };
+export const toolName: Record<Source, string> = { arxiv: "arXiv", crossref: "Crossref", openalex: "OpenAlex", pubmed: "PubMed" };
 
 // Try the agent's chosen index first, then the others if it fails or comes back empty.
 export async function search(q: string, first: Source): Promise<{ used: Source; papers: Paper[]; ok: boolean }> {
-  q = q.replace(/\b(arxiv|crossref|openalex)\b:?/gi, " ").replace(/\s+/g, " ").trim(); // agents sometimes name the index inside the query
+  q = q.replace(/\b(arxiv|crossref|openalex|pubmed|datacite)\b:?/gi, " ").replace(/\s+/g, " ").trim(); // agents sometimes name the index inside the query
   let answered: Source | null = null;
   for (const s of [first, ...(["crossref", "arxiv", "openalex"] as Source[]).filter((x) => x !== first)]) {
     try {

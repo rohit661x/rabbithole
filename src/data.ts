@@ -1,4 +1,5 @@
 import { createClient, type Session } from "@supabase/supabase-js";
+import saved from "./featured.json";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_KEY as string;
@@ -14,7 +15,7 @@ export type Check = { name: string; pass: boolean; note: string };
 export type Lab = { name: string; mission: string; question?: string; in_scope?: string[]; out_of_scope?: string[]; checks: { name: string; question: string }[]; team: { title: string; brief: string; query?: string; source?: string }[]; lessons: string[] };
 export type Finding = {
   name?: string; checks?: Check[]; cycle?: number; tried?: number;
-  claim: string; why: string; test: string; verdict: string; reason: string; checked: number;
+  claim: string; why: string; test: string; verdict: string; reason: string; checked: number; datasets?: PaperRef[];
   evidence: (PaperRef & { adds: string })[]; closest: (PaperRef & { difference: string }) | null;
   rivals?: { name: string; claim: string; verdict: string; failed?: string[]; reason: string }[];
 };
@@ -42,10 +43,8 @@ export async function loadMine() {
     return ((data ?? []) as unknown as { runs: Run | null }[]).flatMap((m) => m.runs ?? []);
   } catch { return []; }
 }
-export async function loadFeatured() {
-  const { data } = await supabase.from("runs").select().eq("status", "survived").not("lab", "is", null).order("featured", { ascending: false }).order("created_at", { ascending: false }).limit(1);
-  return (data?.[0] ?? null) as Run | null;
-}
+// A real finished run, saved with the page so the homepage replay starts at once instead of waiting on the database.
+export const featured = saved as unknown as { run: Run; nodes: Node[] };
 // A silent account, made only when a spec is written: one room shares an address, and sign-ups are limited.
 let joining: Promise<Session | null> | null = null;
 async function join() {
@@ -70,4 +69,4 @@ export const nudge = () => call({ action: "nudge" }).catch(() => {});
 export const openLab = (run_id: string) => call({ action: "open", run_id });
 
 // Different searches find the same paper, so count each one once.
-export const countPapers = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.role === "tool" ? n.output?.papers ?? [] : []).map((p) => p.url))).size;
+export const countPapers = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.role === "tool" && n.title !== "DataCite" ? n.output?.papers ?? [] : []).map((p) => p.url))).size;

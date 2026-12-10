@@ -89,3 +89,15 @@ test("an index that answers with nothing is not a failure", async () => {
   network({ [ARXIV]: () => new Response(EMPTY_FEED) });
   assert.deepEqual(await search("anything", "crossref"), { used: "arxiv", papers: [], ok: true });
 });
+
+test("reads a PubMed record without picking up the papers it cites", async () => {
+  const PUBMED = "eutils.ncbi.nlm.nih.gov";
+  mock.method(globalThis, "fetch", async (url: string) => {
+    assert.equal(new URL(url).host, PUBMED);
+    return url.includes("esearch") ? new Response(JSON.stringify({ esearchresult: { idlist: ["42"] } }))
+      : new Response(`<PubmedArticle><PMID Version="1">42</PMID><PubDate><Year>2019</Year></PubDate><ArticleTitle>Dream <i>recall</i>.</ArticleTitle><Abstract><AbstractText Label="AIM">One.</AbstractText><AbstractText>Two.</AbstractText></Abstract><ArticleIdList><ArticleId IdType="doi">10.1/ABC</ArticleId></ArticleIdList><ReferenceList><ArticleId IdType="doi">10.9/other</ArticleId></ReferenceList></PubmedArticle>`);
+  });
+  const { used, papers } = await search("pubmed: dream recall", "pubmed");
+  assert.equal(used, "pubmed");
+  assert.deepEqual(papers, [{ key: "doi:10.1/abc", title: "Dream recall .", year: 2019, url: "https://pubmed.ncbi.nlm.nih.gov/42/", source: "PubMed", abstract: "One. Two." }]);
+});
