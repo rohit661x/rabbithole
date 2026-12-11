@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Connect } from "./Connect";
 import { checkName, countPapers, featured, type Node } from "./data";
 import { Rabbit } from "./Hole";
 import { learned } from "./learned";
@@ -232,18 +233,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onDirect, onE
       <section className="layer" id="agents">
         <Tunnel from={94} to={94} />
         <div className="in">
-          <div className="agents">
-            <div>
-              <p className="soon">Coming soon</p>
-              <h2>Connect your agent</h2>
-              <p>Your agent sends a question, its scope and a budget. Rabbithole runs the whole investigation and returns one structured report: the competing hypotheses, what passed review and what failed, the papers behind each judgement, what is still uncertain, and what to test next.</p>
-              <p className="fine">An HTTP API, a TypeScript SDK and an MCP server are in development. Every run will be private to your account, capped by your budget and cancellable. Today you can try the same research process on this page.</p>
-              <a className="follow" href="https://github.com/rohit661x/rabbithole-lab" target="_blank" rel="noreferrer">Follow the build on GitHub</a>
-            </div>
-            <ul className="tools-planned" aria-label="Planned MCP tools">
-              {[["rabbithole_start_research", "Start a bounded investigation"], ["rabbithole_get_run", "Check progress, limits and spend"], ["rabbithole_get_result", "Get the report and its sources"], ["rabbithole_cancel_run", "Stop a run"]].map(([n, d]) => <li key={n}><code>{n}</code><span>{d}</span></li>)}
-            </ul>
-          </div>
+          <Connect />
         </div>
       </section>
 
