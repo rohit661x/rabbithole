@@ -16,7 +16,7 @@ const apiSource = (id: string): Source => ({ getRun: () => api.getRun(id), event
 
 async function fixtureSource(id: string): Promise<Source> {
   const { fixture, isFixture } = await import("./fixtures");
-  if (!isFixture(id)) throw new ApiFailure("not_found", "No such fixture.", 404);
+  if (!isFixture(id)) throw new ApiFailure({ code: "not_found", message: "No such fixture.", status: 404 });
   let cur = fixture(id), cancelling = false;
   const wait = <T,>(x: T) => new Promise<T>((done) => setTimeout(done, 120, x));
   return {
@@ -34,16 +34,17 @@ async function fixtureSource(id: string): Promise<Source> {
 const FIXTURES_ON = import.meta.env.DEV || import.meta.env.VITE_RH_FIXTURES === "1";
 export const wantsFixture = (id: string) => FIXTURES_ON && id.startsWith("fixture");
 
-type Data = { run: RunView | null; report: Report | null; usage: UsageSnapshot | null; events: RunEvent[]; missing: boolean; trouble: string };
+type Data = { run: RunView | null; report: Report | null; usage: UsageSnapshot | null; events: RunEvent[]; missing: boolean; noReport: boolean; trouble: string };
 
 // Poll the run and its events while it is active; fetch the report once it is terminal; then stop.
 function useRun(id: string) {
-  const [d, setD] = useState<Data>({ run: null, report: null, usage: null, events: [], missing: false, trouble: "" });
+  const empty: Data = { run: null, report: null, usage: null, events: [], missing: false, noReport: false, trouble: "" };
+  const [d, setD] = useState<Data>(empty);
   const [src, setSrc] = useState<Source | null>(null);
   const kick = useRef<() => void>(() => {});
   useEffect(() => {
     let off = false, timer = 0, cursor = 0, haveReport = false, fails = 0;
-    setD({ run: null, report: null, usage: null, events: [], missing: false, trouble: "" });
+    setD(empty);
     const later = (s: number) => { clearTimeout(timer); if (!off) timer = window.setTimeout(tick, Math.max(1, s) * 1000 * (document.hidden ? 3 : 1)); };
     let source: Source;
     async function tick() {
@@ -63,14 +64,14 @@ function useRun(id: string) {
         if (run.report_completeness !== "none" && !haveReport) {
           const r = await source.result();
           if (off) return;
-          if (!r.ready) return later(r.poll_after_seconds);
+          if (!r.ready) return r.poll_after_seconds === null ? setD((x) => ({ ...x, noReport: true })) : later(r.poll_after_seconds);
           haveReport = true;
           setD((x) => ({ ...x, report: r.report, usage: r.current_usage }));
         }
       } catch (e) {
         if (off) return;
         const f = e instanceof ApiFailure ? e : null;
-        if (f && (f.code === "not_found" || f.code === "unauthorized" || f.code === "no_session")) return setD((x) => ({ ...x, missing: true }));
+        if (f && (f.code === "not_found" || f.code === "unauthorized")) return setD((x) => ({ ...x, missing: true }));
         fails++;
         setD((x) => ({ ...x, trouble: f?.message ?? "Lost touch with the lab. Retrying." }));
         later(Math.min(60, 5 * 2 ** Math.min(fails, 4)));
@@ -201,7 +202,7 @@ function CandidateCard({ c, report, open }: { c: Candidate; report: Report; open
 /* ---------- The page ---------- */
 
 export function RunPage({ id, onHome, onNewRequest }: { id: string; onHome: () => void; onNewRequest: (seed: string) => void }) {
-  const { run: polled, report, usage, events, missing, trouble, source, kick } = useRun(id);
+  const { run: polled, report, usage, events, missing, noReport, trouble, source, kick } = useRun(id);
   const [override, setOverride] = useState<RunView | null>(null);
   const [copied, setCopied] = useState("");
   useEffect(() => setOverride(null), [polled]);
@@ -227,7 +228,7 @@ export function RunPage({ id, onHome, onNewRequest }: { id: string; onHome: () =
   );
 
   const active = isActive(run.status);
-  const link = `${location.origin}/?run=${run.run_id}`;
+  const link = run.links.web?.startsWith("http") ? run.links.web : `${location.origin}/?run=${encodeURIComponent(run.run_id)}`;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied("Link copied. Only this account can open it."); } catch { setCopied(link); } };
   const so = soFar(events);
   const focus = report ? focusCandidate(report) : null;
@@ -287,7 +288,7 @@ export function RunPage({ id, onHome, onNewRequest }: { id: string; onHome: () =
             </ul>
             <p className="fine">It runs in the background. You can close this tab; the run stays under Your runs.</p>
           </> : <>
-            <p className="stamp none">{run.report_completeness === "none" ? "No report" : "Loading the report"}</p>
+            <p className="stamp none">{run.report_completeness === "none" || noReport ? "No report" : "Loading the report"}</p>
             <h2 id="rp-assess" className="sr">Assessment</h2>
             <p className="summary">{run.summary ?? stopReasonText(run.stop_reason, run.status)}</p>
             {run.stop_reason === "needs_clarification" && run.clarification && <div className="clarify"><h3>The lab needs to know</h3><ul>{run.clarification.questions.map((q) => <li key={q}>{q}</li>)}</ul><button className="open" onClick={() => onNewRequest(run.question)}>Write a clearer request</button></div>}

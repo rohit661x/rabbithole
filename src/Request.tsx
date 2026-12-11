@@ -38,7 +38,7 @@ export function RequestCard({ initial, labName, onStarted }: { initial: Card; la
     setBusy(true); setFailure(null); setProblems([]);
     try { const a = await api.createRun(v.request, key); onStarted(a.run_id); }
     catch (e) {
-      const f = e instanceof ApiFailure ? e : new ApiFailure("internal_error", (e as Error).message);
+      const f = e instanceof ApiFailure ? e : new ApiFailure({ code: "internal_error", message: (e as Error).message });
       if (f.code === "invalid_request" || f.code === "unsupported_constraint") setProblems(((f.details.problems as string[]) ?? [f.message]));
       else setFailure(f);
     } finally { setBusy(false); }

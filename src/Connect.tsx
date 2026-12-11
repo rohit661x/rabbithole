@@ -35,7 +35,7 @@ function Keys({ fresh, onCreated }: { fresh: NewApiKey | null; onCreated: (k: Ne
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setNote("");
-    try { const k = await api.createKey(name.trim() || "My agent"); onCreated(k); setKeys((ks) => [{ id: k.id, prefix: k.prefix, name: k.name, created_at: k.created_at }, ...ks.filter((x) => x.id !== k.id)]); }
+    try { const k = await api.createKey(name.trim() || "My agent"); onCreated(k); setKeys((ks) => [{ id: k.id, prefix: k.prefix, name: k.name, created_at: k.created_at, last_used_at: null, revoked_at: null }, ...ks.filter((x) => x.id !== k.id)]); }
     catch (err) { setNote(err instanceof ApiFailure ? err.message : "Could not create a key. Try again."); }
     finally { setBusy(false); }
   };
