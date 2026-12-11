@@ -29,8 +29,11 @@ export function splitPath(pathname: string): { route: string; prefix: string } {
   let prefix = "";
   const fn = p.match(/^\/functions\/v1(?=\/)/);
   if (fn) { prefix += fn[0]; p = p.slice(fn[0].length); }
-  const name = p.match(/^\/(?:research-api|api)(?=\/|$)/);
-  if (name) { prefix += name[0]; p = p.slice(name[0].length); }
+  // The function name, then (defensively) an /api segment a proxy may have kept: /research-api/api/v1/...
+  for (const seg of [/^\/research-api(?=\/|$)/, /^\/api(?=\/|$)/]) {
+    const m = p.match(seg);
+    if (m) { prefix += m[0]; p = p.slice(m[0].length); }
+  }
   p = p.replace(/\/+$/, "");
   return { route: p || "/", prefix };
 }

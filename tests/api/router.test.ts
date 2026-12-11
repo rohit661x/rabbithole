@@ -19,6 +19,17 @@ test("strips the function prefix in every form we may be reached by", () => {
   assert.deepEqual(splitPath("/v1/runs"), { route: "/v1/runs", prefix: "" });
   assert.deepEqual(splitPath("/research-api/mcp"), { route: "/mcp", prefix: "/research-api" });
   assert.deepEqual(splitPath("/research-api"), { route: "/", prefix: "/research-api" });
+  // Defensive: a proxy that keeps its /api segment when forwarding to the function.
+  assert.deepEqual(splitPath("/research-api/api/v1/runs"), { route: "/v1/runs", prefix: "/research-api/api" });
+  assert.deepEqual(splitPath("/functions/v1/research-api/api/mcp"), { route: "/mcp", prefix: "/functions/v1/research-api/api" });
+});
+
+test("a request forwarded as /research-api/api/v1/... is served, with Supabase public links", async () => {
+  const { call } = await setup();
+  const a = await call("POST", "/research-api/api/v1/runs", { body: { question: QUESTION } });
+  assert.equal(a.status, 202);
+  assert.equal(a.body.links.self, `https://vkgwylcynvnntirqfdbr.supabase.co/functions/v1/research-api/v1/runs/${a.body.run_id}`);
+  assert.equal((await call("GET", `/research-api/api/v1/runs/${a.body.run_id}`)).status, 200);
 });
 
 test("public links use the Supabase public URL, or the proxy's host", () => {
