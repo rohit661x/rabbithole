@@ -70,7 +70,7 @@ function Dig({ seen, finished }: { seen: Node[]; finished: boolean }) {
   const { wide, spots, ways, knots, win } = useMemo(() => plan(w), [w]);
   const live = new Map(seen.map((n) => [n.id, n]));
   return (
-    <div className="dig" ref={box} role="img" aria-label={`Replay of a real lab run. ${losers.length} ideas failed review, the environment adapted its rules and team, then one idea passed every check.`}>
+    <div className="dig" ref={box} role="img" aria-label={`Replay of a real lab run. ${losers.length} ideas failed review, the lab revised its research strategy, then one idea passed every check.`}>
       <svg className="ways" aria-hidden="true">
         {wide && win && finished && <path className="way out" pathLength={1} d={`M${win.x},${win.y}V8`} />}
         {ways.filter((l) => live.has(l.id)).map((l, i) => <path key={l.id + i} className={`way ${l.kind} ${live.get(l.id)!.status}`} pathLength={1} d={l.d} />)}
@@ -83,7 +83,7 @@ function Dig({ seen, finished }: { seen: Node[]; finished: boolean }) {
         return (
           <div key={n.id} className={`digger ${n.role} ${n.status} ${won && wide ? "gone" : ""}`} style={{ left: p.x, top: p.y }}>
             <span className="den"><Rabbit />{n.role === "explorer" && used && <i className="held"><Instrument id={toolId(used.title)} /></i>}</span>
-            <b>{n.role === "learner" ? "Recursively adapts" : n.title}</b>
+            <b>{n.role === "learner" ? "Revises strategy" : n.title}</b>
             {n.role === "explorer" && used && <small>{n.status === "done" ? `${countPapers(toolsOf(n.id, seen))} papers, ${used.title}` : `Searching ${used.title}`}</small>}
             {n.role === "skeptic" && (checks ? <span className="ticks">{checks.map((c) => <i key={c.name} className={c.pass ? "yes" : "no"}>{c.pass ? "✓" : "✕"}</i>)}</span> : <small>Under review</small>)}
             {n.role === "learner" && n.output?.lessons && <span className="slip"><strong>New rule</strong>{n.output.lessons[0]}</span>}
@@ -100,7 +100,7 @@ function Caption({ seen, finished, onReplay, onExplore }: { seen: Node[]; finish
   const round = Math.max(1, ...seen.map((n) => n.round)), here = (r: Node["role"], k = round) => of(r, k, seen);
   const reviewers = here("skeptic"), dead = reviewers.length > 0 && reviewers.every((n) => n.status === "killed");
   const taught = of("learner", 1, seen)[0];
-  const [tone, line] = finished ? ["won", `This idea passed all ${finding.checks!.length} checks`]
+  const [tone, line] = finished ? ["won", `This idea passed all ${finding.checks!.length} AI review checks`]
     : taught?.status === "done" && !here("synthesizer").length ? ["learn", "New rules, new team, next run"]
     : taught && round === 1 ? ["learn", "Every idea failed. It is working out why"]
     : dead ? ["lost", `All ${reviewers.length} ideas failed`]
@@ -111,7 +111,7 @@ function Caption({ seen, finished, onReplay, onExplore }: { seen: Node[]; finish
     <div className={`caption ${tone}`}>
       <ol className="cycle">
         <li className={round === 1 && !taught ? "on" : "past"}><b>Version 1</b><span>{taught || dead || round > 1 ? `${losers.length} of ${losers.length} ideas failed` : "Running"}</span></li>
-        <li className={`turn ${taught && round === 1 ? "on" : round > 1 ? "past" : ""}`}><b>Recursively adapts</b><span>{round > 1 || taught?.status === "done" ? `${teacher.output!.lessons!.length} new rules, new team` : taught ? "Learning why" : "Only if all fail"}</span></li>
+        <li className={`turn ${taught && round === 1 ? "on" : round > 1 ? "past" : ""}`}><b>Revises strategy</b><span>{round > 1 || taught?.status === "done" ? `${teacher.output!.lessons!.length} new rules, new team` : taught ? "Learning why" : "Only if all fail"}</span></li>
         <li className={finished ? "on good" : round > 1 ? "on" : ""}><b>Version {last}</b><span>{finished ? "1 idea survived" : round > 1 ? "Running" : "Not built yet"}</span></li>
       </ol>
       <p className="real"><span>Replay of a real run</span><button onClick={onExplore}>Explore this lab</button>{finished && <button onClick={onReplay}>Play again</button>}</p>
@@ -151,11 +151,11 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
   return (
     <main className="cross">
       <section className="sky">
-        <header><span className="brand"><Rabbit />Rabbithole</span><nav>{here > 1 && <span className="here">{here} people here now</span>}<a href="#labs">Other labs</a></nav></header>
-        <h1>Ask a question. Get a research environment that recursively adapts.</h1>
+        <header><span className="brand"><Rabbit />Rabbithole</span><nav>{here > 1 && <span className="here">{here} people here now</span>}<a href="#agents">Connect your agent</a><a href="#labs">Other labs</a></nav></header>
+        <h1>Give your agent a research lab.</h1>
         <div className="pitch">
           <div>
-            <p className="lead">Rabbithole builds AI agents, tools and checks around your question. They read real papers and put rival ideas through review. If every idea fails, the environment changes its own rules and team and runs again. The checks never change.</p>
+            <p className="lead">Rabbithole turns a research question into competing hypotheses, literature-based critiques and a practical next experiment. Its agents read real paper abstracts and try to knock down every idea against fixed checks. If none pass, it revises its research strategy and tries again. Try a run here today. API and MCP access for your agent is coming soon.</p>
             <Ask typed={typed} onStart={onStart} big />
           </div>
           <Caption seen={seen} finished={finished} onReplay={onReplay} onExplore={onExplore} />
@@ -169,7 +169,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer l1">
         <Tunnel from={50} to={94} />
         <div className="in">
-          <h2>First, it builds an environment around your question</h2>
+          <h2>First, it builds a lab around your question</h2>
           <blockquote>{run.question}</blockquote>
           <p className="say">{it("team")}. For this run it set {lab.checks.length} checks that every idea must pass. It can change its rules and its team, but never these.</p>
           <ol className="stakes">{lab.checks.map((c) => <li key={c.name}><b>{checkName(c.name)}</b>{c.question}</li>)}</ol>
@@ -204,7 +204,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer l4">
         <Tunnel from={94} to={94} />
         <div className="in">
-          <h2>So it recursively adapts</h2>
+          <h2>So it revises its strategy</h2>
           <p className="say">{can("learn")?.does}.</p>
           <ol className="slab">{teacher.output!.lessons!.map((l, i) => <li key={l}><span>New rule {i + 1}</span>{l}</li>)}</ol>
           <div className="versions">
@@ -228,11 +228,29 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
         </div>
       </section>
 
+      <section className="layer" id="agents">
+        <Tunnel from={94} to={94} />
+        <div className="in">
+          <div className="agents">
+            <div>
+              <p className="soon">Coming soon</p>
+              <h2>Connect your agent</h2>
+              <p>Your agent sends a question, its scope and a budget. Rabbithole runs the whole investigation and returns one structured report: the competing hypotheses, what passed review and what failed, the papers behind each judgement, what is still uncertain, and what to test next.</p>
+              <p className="fine">An HTTP API, a TypeScript SDK and an MCP server are in development. Every run will be private to your account, capped by your budget and cancellable. Today you can try the same research process on this page.</p>
+              <a className="follow" href="https://github.com/rohit661x/rabbithole-lab" target="_blank" rel="noreferrer">Follow the build on GitHub</a>
+            </div>
+            <ul className="tools-planned" aria-label="Planned MCP tools">
+              {[["rabbithole_start_research", "Start a bounded investigation"], ["rabbithole_get_run", "Check progress, limits and spend"], ["rabbithole_get_result", "Get the report and its sources"], ["rabbithole_cancel_run", "Stop a run"]].map(([n, d]) => <li key={n}><code>{n}</code><span>{d}</span></li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <div className="crossing c6"><Tunnel from={94} to={26} /></div>
       <section className="layer l6" id="labs">
         <Tunnel from={26} to={26} />
         <div className="in">
-          <div className="again"><h2>Build one around your question</h2><p className="say">Two quick questions narrow it down. Then you get a spec, and a research environment made for it.</p><Ask typed={{ text: "", note: "" }} onStart={onStart} /></div>
+          <div className="again"><h2>Try a run on your question</h2><p className="say">Two quick questions narrow it down. Then you get a spec, and a research lab built for it.</p><Ask typed={{ text: "", note: "" }} onStart={onStart} /></div>
           <div className="labs">{labs}</div>
         </div>
       </section>

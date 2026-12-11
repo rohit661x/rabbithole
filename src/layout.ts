@@ -11,7 +11,7 @@ const curve = (a: Placed, b: Placed) => {
 };
 
 // Each round fans out into explorers, converges on three rival ideas, and each meets its own skeptic.
-// If every idea dies, the lab learns, rewrites itself and starts a new cycle below.
+// If every idea dies, the lab learns, revises its strategy and starts a new cycle below.
 export function place(nodes: Node[], width: number) {
   const tools = new Map<string, Node[]>();
   for (const n of nodes) if (n.role === "tool" && n.parent_id) tools.set(n.parent_id, [...(tools.get(n.parent_id) ?? []), n]);
