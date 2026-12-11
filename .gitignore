@@ -4,3 +4,4 @@ dist
 .vercel
 supabase/.temp
 reviews
+.claude/worktrees/
