@@ -10,3 +10,11 @@ enable_anonymous_sign_ins = true
 # A whole room shares one address, so the default of 30 an hour is too low.
 [auth.rate_limit]
 anonymous_users = 300
+
+# The research API authenticates callers itself (API keys or a Supabase user token).
+[functions.research-api]
+verify_jwt = false
+
+# The worker is called by the scheduler and by itself, with a shared secret.
+[functions.research-worker]
+verify_jwt = false

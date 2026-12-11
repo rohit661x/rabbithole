@@ -1,0 +1,20 @@
+{
+  "name": "@rabbithole/mcp",
+  "version": "0.1.0",
+  "description": "Rabbithole's research tools for any MCP host over stdio: start a bounded research run, poll it, read the report.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "rabbithole-mcp": "dist/index.js"
+  },
+  "files": ["dist"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

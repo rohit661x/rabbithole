@@ -129,7 +129,7 @@ export function validateRequest(input: unknown): Result {
   for (const k of Object.keys(bb)) if (!(k in LIMITS)) problems.push(`unknown field "budget.${k}"`);
   let max_cost_usd: string = LIMITS.max_cost_usd.default;
   if (bb.max_cost_usd !== undefined) {
-    const m = toMicros(bb.max_cost_usd as string | number);
+    const m = toMicros(bb.max_cost_usd);
     if (!Number.isFinite(m)) problems.push("budget.max_cost_usd must be a decimal amount such as \"0.50\"");
     else if (m < toMicros(LIMITS.max_cost_usd.min)) problems.push(`budget.max_cost_usd must be at least ${LIMITS.max_cost_usd.min}`);
     else if (m > toMicros(LIMITS.max_cost_usd.max)) unsupported.push(`budget.max_cost_usd can be at most ${LIMITS.max_cost_usd.max} during the alpha`);
