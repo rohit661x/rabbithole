@@ -7,6 +7,7 @@
 --   3. Every write to a run's jobs, ledger, sources or reports happens under that run's row lock,
 --      except heartbeat (one job row) and settle (one ledger row), which never wait on a run.
 --   4. Daily allowances lock the workspace row, then the settings row, after the run.
+-- Locks are FOR NO KEY UPDATE: they exclude each other and every UPDATE, but not foreign-key checks.
 
 ---------------------------------------------------------------------------------------------------
 -- Internal helpers (schema research, not callable through the API).
@@ -103,9 +104,9 @@ declare j research.jobs; rid uuid;
 begin
   select run_id into rid from research.jobs where id = p_job;
   if rid is null then return null; end if;
-  perform 1 from research.runs where id = rid and not research.is_terminal(status) for update;
+  perform 1 from research.runs where id = rid and not research.is_terminal(status) for no key update;
   if not found then return null; end if;
-  select * into j from research.jobs where id = p_job for update;
+  select * into j from research.jobs where id = p_job for no key update;
   if j.status <> 'running' or j.attempt is distinct from p_attempt then return null; end if;
   return j;
 end $$;
@@ -252,7 +253,7 @@ language plpgsql security definer set search_path = research, public as $$
 declare s research.settings; w research.workspaces; i research.idempotency; r research.runs; n int; allowance bigint;
 begin
   -- One creation at a time per workspace: makes the idempotency lookup and the active-run count race-free.
-  select * into w from research.workspaces where id = p_workspace_id for update;
+  select * into w from research.workspaces where id = p_workspace_id for no key update;
   if w.id is null then raise exception 'unknown workspace %', p_workspace_id using errcode = 'P0002'; end if;
   select * into s from research.settings;
 
@@ -339,7 +340,7 @@ create function public.rh_request_cancel(p_workspace_id uuid, p_run_id uuid) ret
 language plpgsql security definer set search_path = research, public as $$
 declare r research.runs;
 begin
-  select * into r from research.runs where id = p_run_id and workspace_id = p_workspace_id for update;
+  select * into r from research.runs where id = p_run_id and workspace_id = p_workspace_id for no key update;
   if r.id is null then return null; end if;
   if not research.is_terminal(r.status) and r.status <> 'cancelling' then
     perform research.wind_down(r.id, 'user_cancelled');
@@ -367,7 +368,7 @@ begin
     limit greatest(1, least(coalesce(p_limit, 1), 20))) cand;
   if ids is null then return out; end if;
   -- rules 1 and 2: lock the runs, in id order, before touching their jobs
-  perform 1 from research.runs where id in (select run_id from research.jobs where id = any(ids)) order by id for update;
+  perform 1 from research.runs where id in (select run_id from research.jobs where id = any(ids)) order by id for no key update;
   foreach jid in array ids loop
     c := research.claim_locked(jid, secs, maxa); -- re-checks under the lock; a job another worker took is skipped
     if c is not null then out := out || jsonb_build_array(c); end if;
@@ -382,7 +383,7 @@ begin
   select max_job_attempts into maxa from research.settings;
   select run_id into rid from research.jobs where id = p_job_id;
   if rid is null then return null; end if;
-  perform 1 from research.runs where id = rid for update;
+  perform 1 from research.runs where id = rid for no key update;
   return research.claim_locked(p_job_id, research.lease_secs(p_lease_seconds), maxa);
 end $$;
 
@@ -420,11 +421,11 @@ begin
   if reason is null then
     select * into s from research.settings;
     select coalesce(w.daily_usd_micros, s.workspace_daily_usd_micros) into allowance
-    from research.workspaces w where w.id = r.workspace_id for update;
+    from research.workspaces w where w.id = r.workspace_id for no key update;
     if research.workspace_spend_today(r.workspace_id) + p_micros > allowance then reason := 'quota_exceeded'; end if;
   end if;
   if reason is null then
-    select * into s from research.settings for update;
+    select * into s from research.settings for no key update;
     if research.global_spend_today() + p_micros > s.global_daily_usd_micros then reason := 'quota_exceeded'; end if;
   end if;
   if reason is not null then
@@ -636,7 +637,7 @@ begin
     j := research.lock_fence(p_job_id, p_attempt);
     if j.id is null or j.run_id <> p_run_id then return false; end if;
   end if;
-  select * into r from research.runs where id = p_run_id for update;
+  select * into r from research.runs where id = p_run_id for no key update;
   if r.id is null or research.is_terminal(r.status) or r.stop_requested is not null then return false; end if;
   perform research.wind_down(r.id, p_reason);
   if p_reason = 'user_cancelled' then
@@ -706,7 +707,7 @@ begin
 
   -- 1. Deadlines: wind the run down (an assemble still publishes what exists).
   for rid in select id from research.runs where status in ('queued','running') and stop_requested is null and deadline_at <= now()
-             order by id for update skip locked loop
+             order by id for no key update skip locked loop
     select * into r from research.runs where id = rid;
     if r.stop_requested is null and r.status in ('queued','running') then
       perform research.wind_down(rid, 'deadline');
@@ -718,7 +719,7 @@ begin
   for rid in select id from research.runs rr where status in ('queued','running','cancelling') and exists (
                select 1 from research.jobs j where j.run_id = rr.id and j.status = 'running' and j.lease_until < now()
                and (j.attempt >= s.max_job_attempts or (rr.stop_requested is not null and j.kind <> 'assemble')))
-             order by id for update skip locked loop
+             order by id for no key update skip locked loop
     select * into r from research.runs where id = rid;
     for jr in update research.jobs set
                 status = case when r.stop_requested is not null and kind <> 'assemble' then 'cancelled' else 'failed' end,
@@ -737,16 +738,19 @@ begin
   -- 3. Stuck winding down past the grace period: forced terminal.
   for rid in select id from research.runs where status in ('queued','running','cancelling')
                and stop_requested_at < now() - make_interval(secs => s.stop_grace_seconds)
-             order by id for update skip locked loop
+             order by id for no key update skip locked loop
     perform research.force_terminal(rid, null);
     forced := forced + 1;
   end loop;
 
-  -- 4. Orphans: active, but nothing queued or running. Re-checked under the run lock.
+  -- 4. Orphans: active, but nothing queued or running. Re-checked under the run lock. A job that finished in
+  -- the last 30 seconds gives its worker time to follow a permanent failure with requestStop(reason).
   for rid in select id from research.runs rr where status in ('queued','running','cancelling')
-               and not exists (select 1 from research.jobs j where j.run_id = rr.id and j.status in ('queued','running'))
-             order by id for update skip locked loop
-    if not exists (select 1 from research.jobs where run_id = rid and status in ('queued','running')) then
+               and not exists (select 1 from research.jobs j where j.run_id = rr.id
+                               and (j.status in ('queued','running') or j.finished_at > now() - interval '30 seconds'))
+             order by id for no key update skip locked loop
+    if not exists (select 1 from research.jobs where run_id = rid
+                   and (status in ('queued','running') or finished_at > now() - interval '30 seconds')) then
       perform research.force_terminal(rid, 'internal_error');
       forced := forced + 1;
     end if;
