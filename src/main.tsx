@@ -4,6 +4,7 @@ import { checkName, countPapers, featured, loadMine, loadNodes, loadRecent, load
 import { Hole, Rabbit } from "./Hole";
 import { Home } from "./Home";
 import { RequestCard, RequestDraft } from "./Request";
+import { YourRuns } from "./Runs";
 import { RunPage } from "./RunPage";
 import { type Card, cardFromPrepared, newCard } from "./runlogic";
 import { Spec } from "./Spec";
@@ -52,6 +53,7 @@ function LabPanel({ run, seen, version, note, onNew }: { run: Run; seen: Node[];
 }
 
 const param = (k: string) => new URLSearchParams(location.search).get(k);
+const LEGACY_MINE = "Saved to this browser. Anyone with a lab's link can view these public demo labs.";
 
 function App() {
   const [id, setId] = useState(() => param("dig"));
@@ -118,6 +120,9 @@ function App() {
   }, []);
 
   const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setRunId(null); setCard(null); setAllLabs(false); setNote(""); setDraft(null); setTyped({ text: "", note: "" }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  const goRun = (rid: string) => { history.pushState(null, "", `?run=${encodeURIComponent(rid)}`); setRunId(rid); setId(null); setCard(null); setDraft(null); scrollTo(0, 0); };
+  const compose = (c: Card, labName?: string) => { if (location.search) history.pushState(null, "", location.pathname); setId(null); setRunId(null); setDraft(null); setCard({ card: c, labName, key: Date.now() }); scrollTo(0, 0); };
+  const direct = (seed = "") => compose(newCard({ question: seed }));
   const open = async () => {
     const rid = run!.id;
     setOpening(true); if (line !== rid) setNote("");
@@ -128,9 +133,6 @@ function App() {
       setNote(full ? "Ten labs are digging right now. Keep this page open and yours will start when a spot frees up, or watch one below." : m);
     } finally { setOpening(false); }
   };
-  const goRun = (rid: string) => { history.pushState(null, "", `?run=${encodeURIComponent(rid)}`); setRunId(rid); setId(null); setCard(null); setDraft(null); scrollTo(0, 0); };
-  const compose = (c: Card, labName?: string) => { if (location.search) history.pushState(null, "", location.pathname); setId(null); setRunId(null); setDraft(null); setCard({ card: c, labName, key: Date.now() }); scrollTo(0, 0); };
-  const direct = (seed = "") => compose(newCard({ question: seed }));
   const share = async () => {
     try { await navigator.clipboard.writeText(`${location.origin}/?dig=${run!.id}`); setNote("Link copied."); } catch { setNote(`${location.origin}/?dig=${run!.id}`); }
   };
@@ -184,7 +186,7 @@ function App() {
   );
   if (!id && !draft) return (
     <Home key={fresh} seen={seen} finished={finished} here={here} typed={typed} onStart={begin} onDirect={() => direct()} onExplore={() => go(featured.run.id)} onReplay={() => setTake((t) => t + 1)}
-      labs={<>{list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}{list("Labs from the room", room, undefined, true)}</>} />
+      labs={<><YourRuns onOpen={goRun} />{list("Your public demo labs (legacy)", mine, LEGACY_MINE)}{list("Public demo labs from the room", room, undefined, true)}</>} />
   );
   return (
     <main className={id ? "inside" : ""}>
@@ -195,8 +197,8 @@ function App() {
           : run?.lab ? <LabPanel run={run} seen={seen} version={version} note={note} onNew={() => go(null)} />
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
         {!draft && (!spec || line === id) && <>
-          {list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}
-          {list("Labs from the room", room, undefined, true)}
+          {list("Your public demo labs (legacy)", mine, LEGACY_MINE)}
+          {list("Public demo labs from the room", room, undefined, true)}
         </>}
       </section>
       <section className="under">
