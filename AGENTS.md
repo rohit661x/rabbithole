@@ -24,8 +24,8 @@ Rabbithole is a callable research lab, in capped alpha. A person or an agent sen
 
 ## Where things stand
 
-- **Live and checked on the real backend:** runs over HTTP (one full run completed for $0.07), the report and Markdown, hosted MCP (`initialize`, `tools/list`, `tools/call`), idempotent retries, cancel, and workspace isolation (another account gets 404).
-- **Tested only offline:** real parallel workers contending for locks (PGlite has one connection), real MCP hosts such as Claude Desktop and Cursor, and long runs near the 30-minute deadline.
+- **Live and checked on the real backend:** runs over HTTP (full runs complete for $0.05 to $0.07), the report and Markdown, hosted MCP and the stdio MCP server through the official MCP client, two runs at once without interference, idempotent retries, cancel, and workspace isolation (another account gets 404).
+- **Tested only offline:** heavy contention between many workers (PGlite has one connection; two live runs at once were fine), desktop MCP apps such as Claude Desktop and Cursor, and long runs near the 30-minute deadline.
 - **Not built:** metered billing, organisations and team keys, webhooks, full-text reading.
 
 ## Working together
