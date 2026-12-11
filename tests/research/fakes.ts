@@ -233,6 +233,7 @@ export class FakeStore implements RunStore {
       run.summary = p.terminal.summary;
       run.clarification = p.terminal.clarification ?? null;
       run.phase = "finished";
+      j.status = "done"; // assumption: a terminal publish also closes the publishing job (rh_publish_report)
     }
     return true;
   }
