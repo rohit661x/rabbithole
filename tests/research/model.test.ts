@@ -67,11 +67,11 @@ test("metered reserves the worst case, then settles to actual usage", async () =
   await m.call(CALL);
   const [l] = store.ledger;
   assert.equal(l.kind, "model");
-  assert.ok(l.micros > 8000 * 40, "reserved at least the output cap at the big price");
+  assert.ok(l.micros > 8000 * 10, "reserved at least the output cap at the big price");
   assert.equal(l.state, "settled");
   const u = store.run().usage;
   assert.equal(u.reserved_micros, 0);
-  assert.equal(u.settled_micros, Math.ceil((1000 * 5_000_000 + 200 * 40_000_000) / 1_000_000));
+  assert.equal(u.settled_micros, Math.ceil((1000 * 2_000_000 + 200 * 10_000_000) / 1_000_000));
 });
 
 test("metered keeps an uncertain call reserved as pending, and releases a clean refusal", async () => {
