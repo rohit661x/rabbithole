@@ -1,0 +1,104 @@
+{
+  "checked_at": "2026-12-10",
+  "method": "GET https://api.openalex.org/works?filter=doi:<all DOIs joined by |>&select=id,doi,title,publication_year (one request)",
+  "requested": 16,
+  "resolved": 16,
+  "works": [
+    {
+      "doi": "10.1016/s0140-6736(05)67177-2",
+      "openalex_id": "W2110707035",
+      "title": "Are the clinical effects of homoeopathy placebo effects? Comparative study of placebo-controlled trials of homoeopathy and allopathy",
+      "year": 2005
+    },
+    {
+      "doi": "10.1086/300499",
+      "openalex_id": "W2073832139",
+      "title": "Observational Evidence from Supernovae for an Accelerating Universe and a Cosmological Constant",
+      "year": 1998
+    },
+    {
+      "doi": "10.1086/307221",
+      "openalex_id": "W1853767801",
+      "title": "Measurements of Ω and Λ from 42 High‐Redshift Supernovae",
+      "year": 1999
+    },
+    {
+      "doi": "10.1109/cvpr.2016.90",
+      "openalex_id": "W2194775991",
+      "title": "Deep Residual Learning for Image Recognition",
+      "year": 2016
+    },
+    {
+      "doi": "10.1109/tit.2005.862083",
+      "openalex_id": "W2145096794",
+      "title": "Robust uncertainty principles: exact signal reconstruction from highly incomplete frequency information",
+      "year": 2006
+    },
+    {
+      "doi": "10.1109/tit.2006.871582",
+      "openalex_id": "W4250955649",
+      "title": "Compressed sensing",
+      "year": 2006
+    },
+    {
+      "doi": "10.1126/science.1225829",
+      "openalex_id": "W2045435533",
+      "title": "A Programmable Dual-RNA–Guided DNA Endonuclease in Adaptive Bacterial Immunity",
+      "year": 2012
+    },
+    {
+      "doi": "10.1145/1553374.1553380",
+      "openalex_id": "W2296073425",
+      "title": "Curriculum learning",
+      "year": 2009
+    },
+    {
+      "doi": "10.1162/003355301753265543",
+      "openalex_id": "W3124550172",
+      "title": "The Power of Suggestion: Inertia in 401(k) Participation and Savings Behavior",
+      "year": 2001
+    },
+    {
+      "doi": "10.1177/1745691616652873",
+      "openalex_id": "W2499154041",
+      "title": "A Multilab Preregistered Replication of the Ego-Depletion Effect",
+      "year": 2016
+    },
+    {
+      "doi": "10.15288/jsad.2016.77.185",
+      "openalex_id": "W2311763102",
+      "title": "Do “Moderate” Drinkers Have Reduced Mortality Risk? A Systematic Review and Meta-Analysis of Alcohol Consumption and All-Cause Mortality",
+      "year": 2016
+    },
+    {
+      "doi": "10.18653/v1/d19-1002",
+      "openalex_id": "W2968210605",
+      "title": "Attention is not not Explanation",
+      "year": 2019
+    },
+    {
+      "doi": "10.18653/v1/n19-1357",
+      "openalex_id": "W2934842096",
+      "title": "Attention is not Explanation",
+      "year": 2019
+    },
+    {
+      "doi": "10.3847/1538-4357/ab1422",
+      "openalex_id": "W2921829748",
+      "title": "Large Magellanic Cloud Cepheid Standards Provide a 1% Foundation for the Determination of the Hubble Constant and Stronger Evidence for Physics beyond ΛCDM",
+      "year": 2019
+    },
+    {
+      "doi": "10.4171/prims/57-1-1",
+      "openalex_id": "W3135681507",
+      "title": "Inter-universal Teichmüller Theory I: Construction of Hodge Theaters",
+      "year": 2021
+    },
+    {
+      "doi": "10.48550/arxiv.2001.08361",
+      "openalex_id": "W3001279689",
+      "title": "Scaling Laws for Neural Language Models",
+      "year": 2020
+    }
+  ]
+}
