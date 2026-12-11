@@ -33,6 +33,8 @@ test("money round-trips exactly", () => {
   assert.equal(toMicros("0.50"), 500000);
   assert.equal(toMicros(1.25), 1250000);
   assert.ok(Number.isNaN(toMicros("1e3")));
+  assert.ok(Number.isNaN(toMicros({ usd: 1 })) && Number.isNaN(toMicros(true)) && Number.isNaN(toMicros(Infinity)));
+  bad({ question: "Which retrieval strategies reduce unsupported claims?", budget: { max_cost_usd: { usd: 1 } } }, "invalid_request");
   assert.equal(fromMicros(1999999), "2.00");
   assert.equal(ok({ question: "Which retrieval strategies reduce unsupported claims?", budget: { max_cost_usd: 1 } }).budget.max_cost_usd, "1.00");
 });

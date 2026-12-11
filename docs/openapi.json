@@ -1,0 +1,1785 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rabbithole research API",
+    "version": "1.0.0-alpha",
+    "summary": "Give your agent a research lab.",
+    "description": "Start a bounded research run, poll it, and read its evidence report. Runs are private to the workspace of the credential that started them. Every error has the shape { error: { code, message, retryable, details? } }. Retry only errors marked retryable; when retrying POST /v1/runs, reuse the same Idempotency-Key."
+  },
+  "servers": [
+    {
+      "url": "https://vkgwylcynvnntirqfdbr.supabase.co/functions/v1/research-api",
+      "description": "Production"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "runs"
+    },
+    {
+      "name": "keys"
+    },
+    {
+      "name": "mcp"
+    },
+    {
+      "name": "meta"
+    }
+  ],
+  "paths": {
+    "/v1/runs": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "createRun",
+        "summary": "Start a research run",
+        "description": "Validates the request, then durably accepts a private run and returns 202. Same Idempotency-Key and same normalized request returns the existing run (created: false). An HTTP timeout never cancels an accepted run.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Scoped to your workspace, kept 72 hours."
+          },
+          {
+            "name": "X-Rabbithole-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "api",
+                "sdk",
+                "mcp"
+              ]
+            },
+            "description": "Which client started the run. Default api."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted (or the existing run for this Idempotency-Key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "quota_exceeded: the workspace or global daily allowance is used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict (same key, different request) or idempotency_expired (key older than 72 hours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "unsupported_constraint: well-formed but not available in this version (e.g. full_text, a budget above the alpha cap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: too many active runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "listRuns",
+        "summary": "List your workspace's runs, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "next_cursor from the previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "getRun",
+        "summary": "Inspect a run",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such run in your workspace (another workspace's run looks the same)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/result": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "getResult",
+        "summary": "Get the report of a finished run",
+        "description": "Ready once the run is terminal. The report is frozen at publication; current_usage may still be reconciled afterwards.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResult"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such run in your workspace (another workspace's run looks the same)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_ready (retryable; details: status, phase, poll_after_seconds) or run_terminal (the run ended without a report)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/report.md": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "getReportMarkdown",
+        "summary": "The report as Markdown",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Markdown",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such run in your workspace (another workspace's run looks the same)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_ready or run_terminal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/events": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "listEvents",
+        "summary": "Progress events after a cursor",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "next_cursor from the previous page"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such run in your workspace (another workspace's run looks the same)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/cancel": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "operationId": "cancelRun",
+        "summary": "Cancel a run (idempotent)",
+        "description": "No new paid work is admitted after this; calls in flight may still be charged. A terminal run is returned unchanged with 200.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run after the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such run in your workspace (another workspace's run looks the same)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/keys": {
+      "post": {
+        "tags": [
+          "keys"
+        ],
+        "operationId": "createKey",
+        "summary": "Create an API key (website session only)",
+        "description": "The raw key is in this response only. Only its SHA-256 hash is stored. Requires a website user access token, not an API key.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "keys"
+        ],
+        "operationId": "listKeys",
+        "summary": "List API keys (website session only)",
+        "responses": {
+          "200": {
+            "description": "Keys, without secrets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApiKey"
+                      }
+                    }
+                  },
+                  "required": [
+                    "keys"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "keys"
+        ],
+        "operationId": "revokeKey",
+        "summary": "Revoke an API key (website session only)",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revoked"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request: malformed parameter or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "operationId": "mcp",
+        "summary": "Hosted MCP endpoint (Streamable HTTP, stateless, JSON responses)",
+        "description": "JSON-RPC 2.0: initialize, ping, tools/list, tools/call, notifications. Tools: rabbithole_start_research, rabbithole_get_run, rabbithole_get_result, rabbithole_cancel_run. Notifications get 202 with no body. GET and DELETE return 405 (no event stream, no sessions).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": [
+                  "object",
+                  "array"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object",
+                    "array"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Notification accepted"
+          },
+          "401": {
+            "description": "unauthorized: missing, invalid, expired or revoked credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "operationId": "openapi",
+        "summary": "This document",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "operationId": "health",
+        "summary": "Liveness",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "api_version": {
+                      "type": "string"
+                    },
+                    "engine": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "api_version",
+                    "engine"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API key (rh_live_...) or, from the website, a Supabase user access token. The workspace comes from the credential."
+      }
+    },
+    "schemas": {
+      "ResearchRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 400
+          },
+          "context": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "constraints": {
+            "type": "object",
+            "properties": {
+              "in_scope": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "maxItems": 8
+              },
+              "out_of_scope": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "maxItems": 8
+              },
+              "allowed_sources": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "arxiv",
+                    "openalex",
+                    "crossref",
+                    "pubmed"
+                  ]
+                },
+                "minItems": 1
+              },
+              "evidence_access": {
+                "type": "string",
+                "enum": [
+                  "abstracts"
+                ],
+                "description": "\"full_text\" is rejected with unsupported_constraint in v1"
+              },
+              "include_datasets": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "max_cost_usd": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "USD, 0.05 to 2.00, default 0.50"
+              },
+              "max_duration_seconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 1800,
+                "default": 600
+              },
+              "max_cycles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3,
+                "default": 2
+              },
+              "max_searches": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 40,
+                "default": 24
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxProperties": 10
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": false
+      },
+      "AcceptResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": "run.v1"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "cancelling",
+              "completed",
+              "stopped",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "planning",
+              "retrieving",
+              "synthesizing",
+              "reviewing",
+              "adapting",
+              "reporting",
+              "finished"
+            ]
+          },
+          "visibility": {
+            "const": "private"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "false when an identical retry returned the existing run"
+          },
+          "poll_after_seconds": {
+            "type": "integer"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "self": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string"
+              },
+              "cancel": {
+                "type": "string"
+              },
+              "events": {
+                "type": "string"
+              },
+              "report_markdown": {
+                "type": "string"
+              },
+              "web": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self",
+              "result",
+              "cancel",
+              "events",
+              "report_markdown",
+              "web"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "run_id",
+          "status",
+          "phase",
+          "visibility",
+          "created",
+          "poll_after_seconds",
+          "links"
+        ]
+      },
+      "RunView": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": "run.v1"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "cancelling",
+              "completed",
+              "stopped",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "planning",
+              "retrieving",
+              "synthesizing",
+              "reviewing",
+              "adapting",
+              "reporting",
+              "finished"
+            ]
+          },
+          "cycle": {
+            "type": "integer"
+          },
+          "research_outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "candidate_passed_checks",
+                  "no_candidate_passed",
+                  "insufficient_evidence",
+                  "not_assessed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_completeness": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial",
+              "none"
+            ]
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "objective_met",
+                  "cycle_limit",
+                  "budget_limit",
+                  "deadline",
+                  "user_cancelled",
+                  "needs_clarification",
+                  "policy_refusal",
+                  "insufficient_evidence",
+                  "provider_failure",
+                  "internal_error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "public"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadline_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_cost_usd": {
+                "type": "string"
+              },
+              "max_duration_seconds": {
+                "type": "integer"
+              },
+              "max_cycles": {
+                "type": "integer"
+              },
+              "max_searches": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "max_cost_usd",
+              "max_duration_seconds",
+              "max_cycles",
+              "max_searches"
+            ]
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "estimated_cost_usd": {
+                "type": "string",
+                "description": "Settled plus still-reserved cost, USD decimal string"
+              },
+              "reserved_cost_usd": {
+                "type": "string"
+              },
+              "input_tokens": {
+                "type": "integer"
+              },
+              "output_tokens": {
+                "type": "integer"
+              },
+              "model_calls": {
+                "type": "integer"
+              },
+              "searches": {
+                "type": "integer"
+              },
+              "price_version": {
+                "type": "string"
+              },
+              "reconciliation": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "pending"
+                ]
+              }
+            },
+            "required": [
+              "estimated_cost_usd",
+              "reserved_cost_usd",
+              "input_tokens",
+              "output_tokens",
+              "model_calls",
+              "searches",
+              "price_version",
+              "reconciliation"
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clarification": {
+            "type": "object",
+            "properties": {
+              "questions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "questions"
+            ]
+          },
+          "poll_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "self": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string"
+              },
+              "cancel": {
+                "type": "string"
+              },
+              "events": {
+                "type": "string"
+              },
+              "report_markdown": {
+                "type": "string"
+              },
+              "web": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "self",
+              "result",
+              "cancel",
+              "events",
+              "report_markdown",
+              "web"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "run_id",
+          "status",
+          "phase",
+          "cycle",
+          "research_outcome",
+          "report_completeness",
+          "stop_reason",
+          "visibility",
+          "question",
+          "client",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "deadline_at",
+          "limits",
+          "usage",
+          "summary",
+          "poll_after_seconds",
+          "links"
+        ]
+      },
+      "RunResult": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          },
+          "current_usage": {
+            "type": "object",
+            "properties": {
+              "estimated_cost_usd": {
+                "type": "string",
+                "description": "Settled plus still-reserved cost, USD decimal string"
+              },
+              "reserved_cost_usd": {
+                "type": "string"
+              },
+              "input_tokens": {
+                "type": "integer"
+              },
+              "output_tokens": {
+                "type": "integer"
+              },
+              "model_calls": {
+                "type": "integer"
+              },
+              "searches": {
+                "type": "integer"
+              },
+              "price_version": {
+                "type": "string"
+              },
+              "reconciliation": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "pending"
+                ]
+              }
+            },
+            "required": [
+              "estimated_cost_usd",
+              "reserved_cost_usd",
+              "input_tokens",
+              "output_tokens",
+              "model_calls",
+              "searches",
+              "price_version",
+              "reconciliation"
+            ]
+          }
+        },
+        "required": [
+          "report",
+          "current_usage"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "description": "report.v1; see packages/contracts/src/report.ts for every field. Candidates that passed only cleared the recorded AI review checks against the abstracts inspected.",
+        "properties": {
+          "schema_version": {
+            "const": "report.v1"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "question": {
+            "type": "object"
+          },
+          "assessment": {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "candidate_passed_checks",
+                  "no_candidate_passed",
+                  "insufficient_evidence",
+                  "not_assessed"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "recommended_candidate_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "next_action": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "summary",
+              "recommended_candidate_id",
+              "next_action"
+            ]
+          },
+          "review_contract": {
+            "type": "object"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "strategy_history": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "provenance": {
+            "type": "object"
+          },
+          "execution": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "run_id",
+          "revision",
+          "assessment",
+          "candidates",
+          "sources",
+          "limitations",
+          "execution"
+        ]
+      },
+      "RunList": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "cancelling",
+                    "completed",
+                    "stopped",
+                    "cancelled",
+                    "failed"
+                  ]
+                },
+                "research_outcome": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "candidate_passed_checks",
+                        "no_candidate_passed",
+                        "insufficient_evidence",
+                        "not_assessed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "client": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "finished_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "run_id",
+                "question",
+                "status",
+                "research_outcome",
+                "client",
+                "created_at",
+                "finished_at"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runs",
+          "next_cursor"
+        ]
+      },
+      "EventPage": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "run.accepted",
+                    "run.started",
+                    "plan.ready",
+                    "search.done",
+                    "search.failed",
+                    "explore.done",
+                    "candidates.proposed",
+                    "review.done",
+                    "strategy.revised",
+                    "budget.reserved_denied",
+                    "run.cancel_requested",
+                    "run.finished",
+                    "job.retry",
+                    "job.failed"
+                  ]
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "planning",
+                    "retrieving",
+                    "synthesizing",
+                    "reviewing",
+                    "adapting",
+                    "reporting",
+                    "finished"
+                  ]
+                },
+                "cycle": {
+                  "type": "integer"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "at",
+                "type",
+                "phase",
+                "cycle",
+                "message",
+                "data"
+              ]
+            }
+          },
+          "next_cursor": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "The run is terminal and no more events will come"
+          }
+        },
+        "required": [
+          "events",
+          "next_cursor",
+          "done"
+        ]
+      },
+      "ApiKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ]
+      },
+      "CreatedKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "Shown once"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "created_at",
+          "key"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_request",
+                  "unsupported_constraint",
+                  "unauthorized",
+                  "not_found",
+                  "idempotency_conflict",
+                  "idempotency_expired",
+                  "quota_exceeded",
+                  "rate_limited",
+                  "not_ready",
+                  "run_terminal",
+                  "service_busy",
+                  "internal_error"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "details": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "retryable"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}

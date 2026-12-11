@@ -1,0 +1,22 @@
+{
+  "name": "@rabbithole/sdk",
+  "version": "0.1.0",
+  "description": "Give your agent a research lab: TypeScript client for the Rabbithole research API.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

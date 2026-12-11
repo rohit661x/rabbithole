@@ -18,7 +18,9 @@ export const SERVICE_DEFAULTS = {
   lease_seconds: 150, // an Edge Function invocation is cut off well before this
 } as const;
 
-export const toMicros = (usd: string | number): number => {
+export const toMicros = (usd: unknown): number => {
+  if (typeof usd === "number" && !Number.isFinite(usd)) return NaN;
+  if (typeof usd !== "number" && typeof usd !== "string") return NaN;
   const s = typeof usd === "number" ? usd.toFixed(6) : usd.trim();
   if (!/^\d+(\.\d{1,6})?$/.test(s)) return NaN;
   const [whole, frac = ""] = s.split(".");

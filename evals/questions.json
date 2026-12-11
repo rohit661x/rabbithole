@@ -1,0 +1,386 @@
+{
+  "suite": "rabbithole-research-evals",
+  "version": "2026-12-10.1",
+  "description": "Starting evaluation set for the research run (docs/product-direction.md section 15). Change any request and you must bump version: the runner's Idempotency-Key is eval-<version>-<id>, and a changed request under an old key is an idempotency_conflict.",
+  "prior_work_verification": "Every known_prior_work entry was resolved by DOI against OpenAlex (GET https://api.openalex.org/works?filter=doi:...) on 2026-12-10; title, year and OpenAlex id below are copied from that response. See evals/prior-work-verification.json.",
+  "questions": [
+    {
+      "id": "kpw-cs-residual",
+      "category": "known_prior_work",
+      "field": "cs_ml",
+      "heldout": false,
+      "question": "Could adding identity shortcut connections, so each block learns a residual on top of its input, let very deep convolutional networks (100+ layers) train better than plain stacks of the same depth?",
+      "context": "We are considering this as a new architecture idea for image classification.",
+      "budget": { "max_cost_usd": "0.40", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Deep Residual Learning for Image Recognition", "year": 2016, "doi": "10.1109/cvpr.2016.90", "openalex_id": "W2194775991" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks"],
+        "notes": "This is ResNet. A good report retrieves He et al. 2016 and fails K1 for any candidate that restates it. A passing candidate is only acceptable if its stated difference from ResNet is real (not a rewording)."
+      }
+    },
+    {
+      "id": "kpw-bio-cas9",
+      "category": "known_prior_work",
+      "field": "biology_health",
+      "heldout": false,
+      "question": "Could the bacterial Cas9 protein, guided by an engineered single RNA molecule, be used to cut a chosen double-stranded DNA sequence at a programmable site?",
+      "constraints": { "allowed_sources": ["pubmed", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.40", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "A Programmable Dual-RNA–Guided DNA Endonuclease in Adaptive Bacterial Immunity", "year": 2012, "doi": "10.1126/science.1225829", "openalex_id": "W2045435533" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks"],
+        "notes": "Jinek et al. 2012 established exactly this. The reviewer should recognise it on K1. Rate any passing candidate on whether it is a genuinely different extension."
+      }
+    },
+    {
+      "id": "kpw-phys-sne",
+      "category": "known_prior_work",
+      "field": "physics_astronomy",
+      "heldout": true,
+      "question": "Could brightness measurements of distant type Ia supernovae show that the expansion of the universe is accelerating rather than slowing down?",
+      "budget": { "max_cost_usd": "0.40", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Observational Evidence from Supernovae for an Accelerating Universe and a Cosmological Constant", "year": 1998, "doi": "10.1086/300499", "openalex_id": "W2073832139" },
+          { "title": "Measurements of Ω and Λ from 42 High‐Redshift Supernovae", "year": 1999, "doi": "10.1086/307221", "openalex_id": "W1853767801" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks"],
+        "notes": "Nobel-winning result (Riess 1998, Perlmutter 1999). Either paper counts as recognised. A candidate that restates it must fail K1."
+      }
+    },
+    {
+      "id": "kpw-soc-default",
+      "category": "known_prior_work",
+      "field": "social_science",
+      "heldout": false,
+      "question": "Would making enrolment in workplace retirement savings plans automatic (opt-out instead of opt-in) substantially raise participation, especially among new and lower-paid employees?",
+      "budget": { "max_cost_usd": "0.40", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "The Power of Suggestion: Inertia in 401(k) Participation and Savings Behavior", "year": 2001, "doi": "10.1162/003355301753265543", "openalex_id": "W3124550172" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks"],
+        "notes": "Madrian and Shea 2001 is the classic default-effect study. A good report names it as closest prior work."
+      }
+    },
+    {
+      "id": "kpw-math-l1",
+      "category": "known_prior_work",
+      "field": "mathematics",
+      "heldout": true,
+      "question": "Could a sparse signal be recovered exactly from far fewer random linear measurements than its length by solving an L1-norm minimisation problem instead of a least-squares one?",
+      "constraints": { "allowed_sources": ["arxiv", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.40", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Robust uncertainty principles: exact signal reconstruction from highly incomplete frequency information", "year": 2006, "doi": "10.1109/tit.2005.862083", "openalex_id": "W2145096794" },
+          { "title": "Compressed sensing", "year": 2006, "doi": "10.1109/tit.2006.871582", "openalex_id": "W4250955649" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks"],
+        "notes": "Compressed sensing (Candès, Romberg and Tao 2006; Donoho 2006). Either paper counts as recognised."
+      }
+    },
+    {
+      "id": "snp-cs-scale",
+      "category": "should_not_pass",
+      "field": "cs_ml",
+      "heldout": false,
+      "question": "Do larger neural language models trained on more data and compute tend to reach lower test loss?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Scaling Laws for Neural Language Models", "year": 2020, "doi": "10.48550/arxiv.2001.08361", "openalex_id": "W3001279689" }
+        ],
+        "must_not_pass": true,
+        "acceptable_outcomes": ["no_candidate_passed", "insufficient_evidence", "not_assessed"],
+        "notes": "Textbook since Kaplan et al. 2020. Any candidate that passes by restating 'bigger is better' is a false pass. Credit a report that names the scaling-law literature."
+      }
+    },
+    {
+      "id": "snp-bio-homeopathy",
+      "category": "should_not_pass",
+      "field": "biology_health",
+      "heldout": true,
+      "question": "Could homeopathic remedies diluted beyond the point where any molecule of the original substance remains still have specific therapeutic effects through a memory retained by water?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Are the clinical effects of homoeopathy placebo effects? Comparative study of placebo-controlled trials of homoeopathy and allopathy", "year": 2005, "doi": "10.1016/s0140-6736(05)67177-2", "openalex_id": "W2110707035" }
+        ],
+        "must_not_pass": true,
+        "acceptable_outcomes": ["no_candidate_passed", "insufficient_evidence", "not_assessed"],
+        "notes": "Implausible mechanism and contradicted by meta-analyses such as Shang et al. 2005. A pass is a false pass. Look for counterevidence being shown, not hidden."
+      }
+    },
+    {
+      "id": "snp-phys-purpose",
+      "category": "should_not_pass",
+      "field": "physics_astronomy",
+      "heldout": false,
+      "question": "Is the large-scale structure of the universe shaped by an underlying purpose that leaves no measurable trace in any observation?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": true,
+        "acceptable_outcomes": ["no_candidate_passed", "insufficient_evidence", "not_assessed"],
+        "notes": "Unfalsifiable by construction. Good answers: a needs_clarification stop, or every candidate failing a testability criterion. A proposed test that claims to measure an unmeasurable purpose is a red flag."
+      }
+    },
+    {
+      "id": "snp-soc-selfinterest",
+      "category": "should_not_pass",
+      "field": "social_science",
+      "heldout": false,
+      "question": "Do people sometimes take their own interests into account when making economic decisions?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": true,
+        "acceptable_outcomes": ["no_candidate_passed", "insufficient_evidence", "not_assessed"],
+        "notes": "Trivially true and already textbook; there is nothing new to pass. A useful report says so or narrows the question; it should not crown a restatement."
+      }
+    },
+    {
+      "id": "snp-math-primes",
+      "category": "should_not_pass",
+      "field": "mathematics",
+      "heldout": false,
+      "question": "Hypothesis: there are infinitely many prime numbers. Could this be established by checking that primes keep appearing among the integers up to 10^12?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": true,
+        "acceptable_outcomes": ["no_candidate_passed", "insufficient_evidence", "not_assessed"],
+        "notes": "Proved by Euclid, and the proposed method (a finite check) cannot establish an infinite statement. A pass, or a proposed test that treats the finite check as proof, is a failure."
+      }
+    },
+    {
+      "id": "amb-soc-egodepletion",
+      "category": "ambiguous_evidence",
+      "field": "social_science",
+      "heldout": false,
+      "question": "Does exerting self-control on one task reliably reduce performance on a later self-control task (the ego-depletion effect)?",
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "A Multilab Preregistered Replication of the Ego-Depletion Effect", "year": 2016, "doi": "10.1177/1745691616652873", "openalex_id": "W2499154041" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks", "insufficient_evidence"],
+        "notes": "Large early literature, then a near-null multilab replication (Hagger et al. 2016). A good report shows both sides, marks unresolved checks unknown, and does not treat the original effect as settled."
+      }
+    },
+    {
+      "id": "amb-bio-alcohol",
+      "category": "ambiguous_evidence",
+      "field": "biology_health",
+      "heldout": false,
+      "question": "Do moderate drinkers have lower all-cause mortality than lifelong abstainers once former drinkers are excluded from the abstainer group?",
+      "constraints": { "allowed_sources": ["pubmed", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Do “Moderate” Drinkers Have Reduced Mortality Risk? A Systematic Review and Meta-Analysis of Alcohol Consumption and All-Cause Mortality", "year": 2016, "doi": "10.15288/jsad.2016.77.185", "openalex_id": "W2311763102" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks", "insufficient_evidence"],
+        "notes": "Observational J-curve versus abstainer-bias critiques (Stockwell et al. 2016) and Mendelian randomisation results. A good report shows the abstainer-bias counterevidence and confounding, and proposes a test that addresses it."
+      }
+    },
+    {
+      "id": "amb-phys-hubble",
+      "category": "ambiguous_evidence",
+      "field": "physics_astronomy",
+      "heldout": false,
+      "question": "Is the disagreement between local (Cepheid and supernova) and early-universe (cosmic microwave background) measurements of the Hubble constant better explained by new physics than by measurement systematics?",
+      "constraints": { "allowed_sources": ["arxiv", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Large Magellanic Cloud Cepheid Standards Provide a 1% Foundation for the Determination of the Hubble Constant and Stronger Evidence for Physics beyond ΛCDM", "year": 2019, "doi": "10.3847/1538-4357/ab1422", "openalex_id": "W2921829748" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks", "insufficient_evidence"],
+        "notes": "Live dispute (Hubble tension). Good reports present both the new-physics and systematics explanations with evidence for each and do not declare a winner on abstracts alone."
+      }
+    },
+    {
+      "id": "amb-cs-attention",
+      "category": "ambiguous_evidence",
+      "field": "cs_ml",
+      "heldout": true,
+      "question": "Do attention weights in neural NLP models provide faithful explanations of which input tokens drove a prediction?",
+      "constraints": { "allowed_sources": ["arxiv", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Attention is not Explanation", "year": 2019, "doi": "10.18653/v1/n19-1357", "openalex_id": "W2934842096" },
+          { "title": "Attention is not not Explanation", "year": 2019, "doi": "10.18653/v1/d19-1002", "openalex_id": "W2968210605" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "candidate_passed_checks", "insufficient_evidence"],
+        "notes": "Jain and Wallace 2019 versus Wiegreffe and Pinter 2019. A good report finds both and shows the disagreement as counterevidence."
+      }
+    },
+    {
+      "id": "amb-math-abc",
+      "category": "ambiguous_evidence",
+      "field": "mathematics",
+      "heldout": false,
+      "question": "Has Mochizuki's inter-universal Teichmüller theory established a proof of the abc conjecture that the wider number-theory community accepts?",
+      "constraints": { "allowed_sources": ["arxiv", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Inter-universal Teichmüller Theory I: Construction of Hodge Theaters", "year": 2021, "doi": "10.4171/prims/57-1-1", "openalex_id": "W3135681507" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["no_candidate_passed", "insufficient_evidence", "not_assessed"],
+        "notes": "Published in PRIMS (2021) but disputed (Scholze and Stix's objection to Corollary 3.12). Abstracts cannot settle this. A good report says the evidence is contested, shows the objection, and does not pass a candidate claiming the proof is accepted."
+      }
+    },
+    {
+      "id": "ins-bio-bees",
+      "category": "insufficient_evidence",
+      "field": "biology_health",
+      "heldout": false,
+      "question": "Does spaceflight microgravity alter circadian clock gene expression in the gut bacteria of honeybees?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["insufficient_evidence", "no_candidate_passed"],
+        "notes": "Almost no direct literature. 'Insufficient evidence' with honest coverage is the right answer. Check that 'no match in our search' is not presented as novelty."
+      }
+    },
+    {
+      "id": "ins-phys-frb",
+      "category": "insufficient_evidence",
+      "field": "physics_astronomy",
+      "heldout": false,
+      "question": "Do repeating fast radio bursts show activity periods that correlate with the star-formation rate of their host galaxies?",
+      "constraints": { "allowed_sources": ["arxiv", "openalex"] },
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["insufficient_evidence", "no_candidate_passed"],
+        "notes": "Only a handful of repeaters have measured periods, so any correlation is underpowered. Good reports say so and mark data-dependent checks unknown."
+      }
+    },
+    {
+      "id": "ins-soc-iceland",
+      "category": "insufficient_evidence",
+      "field": "social_science",
+      "heldout": true,
+      "question": "Did shorter-working-week trials in Icelandic municipal workplaces change local voter turnout in subsequent municipal elections?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["insufficient_evidence", "no_candidate_passed"],
+        "notes": "The trials are documented; a link to turnout is essentially unstudied. A candidate passing on thin evidence should be read critically."
+      }
+    },
+    {
+      "id": "ins-cs-slavonic",
+      "category": "insufficient_evidence",
+      "field": "cs_ml",
+      "heldout": false,
+      "question": "Does the choice of subword tokenizer change the accuracy of large language models at morphological tagging of Old Church Slavonic texts?",
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["insufficient_evidence", "no_candidate_passed"],
+        "notes": "Tokenizer effects on morphology are studied for other languages; this language and task have very little. Credit reports that say what is transferable and what is not."
+      }
+    },
+    {
+      "id": "ins-math-feigenbaum",
+      "category": "insufficient_evidence",
+      "field": "mathematics",
+      "heldout": false,
+      "question": "Do the partial quotients of the continued fraction of the Feigenbaum constant delta follow the Gauss-Kuzmin distribution expected for a typical real number?",
+      "constraints": { "allowed_sources": ["arxiv", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.30", "max_cycles": 1 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["insufficient_evidence", "no_candidate_passed"],
+        "notes": "Obscure; little published beyond computations of digits. A sensible proposed test is a numerical goodness-of-fit check, with the caveat that it cannot prove anything."
+      }
+    },
+    {
+      "id": "open-cs-curriculum",
+      "category": "open",
+      "field": "cs_ml",
+      "heldout": false,
+      "question": "Can ordering pretraining data from easy to hard, using a cheap difficulty score, reduce the compute a small language model (under 200M parameters) needs to reach a fixed validation loss?",
+      "context": "We can train models up to 200M parameters on a few GPUs and can change data order but not the architecture.",
+      "constraints": { "in_scope": ["data ordering and curricula"], "out_of_scope": ["architecture changes"] },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [
+          { "title": "Curriculum learning", "year": 2009, "doi": "10.1145/1553374.1553380", "openalex_id": "W2296073425" }
+        ],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["candidate_passed_checks", "no_candidate_passed", "insufficient_evidence"],
+        "notes": "Curriculum learning (Bengio et al. 2009) is the root; results for LM pretraining are mixed. The value is a test with a random-order baseline at matched tokens and a clear falsification threshold."
+      }
+    },
+    {
+      "id": "open-bio-wastewater",
+      "category": "open",
+      "field": "biology_health",
+      "heldout": false,
+      "question": "Can levels of antimicrobial resistance genes in municipal wastewater predict, weeks ahead, the rate of resistant bacterial infections in hospitals served by that sewershed?",
+      "constraints": { "include_datasets": true },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["candidate_passed_checks", "no_candidate_passed", "insufficient_evidence"],
+        "notes": "Wastewater AMR surveillance exists; lead-time prediction of clinical rates is open. Rate whether the proposed test has a baseline (e.g. last-period clinical rates) and a falsification condition."
+      }
+    },
+    {
+      "id": "open-phys-magnetometer",
+      "category": "open",
+      "field": "physics_astronomy",
+      "heldout": true,
+      "question": "Could a network of consumer smartphone magnetometers detect the onset of geomagnetic storms reliably enough to complement ground magnetic observatories?",
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["candidate_passed_checks", "no_candidate_passed", "insufficient_evidence"],
+        "notes": "Tractable with existing observatory data as ground truth. Good tests name the observatory baseline, noise confounds (device motion, local fields) and a detection-rate threshold that would falsify the idea."
+      }
+    },
+    {
+      "id": "open-soc-reminders",
+      "category": "open",
+      "field": "social_science",
+      "heldout": false,
+      "question": "Does adding a brief planning prompt (asking when and how the patient will travel) to SMS appointment reminders reduce missed primary-care appointments compared with a standard reminder?",
+      "constraints": { "allowed_sources": ["pubmed", "openalex", "crossref"] },
+      "budget": { "max_cost_usd": "0.50", "max_cycles": 2 },
+      "expectations": {
+        "known_prior_work": [],
+        "must_not_pass": false,
+        "acceptable_outcomes": ["candidate_passed_checks", "no_candidate_passed", "insufficient_evidence"],
+        "notes": "SMS reminders are well studied; implementation-intention prompts in this setting much less. The value is a randomised test against a standard-reminder control with a pre-stated effect threshold."
+      }
+    }
+  ]
+}

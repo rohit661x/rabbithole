@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Connect } from "./Connect";
 import { checkName, countPapers, featured, type Node } from "./data";
 import { Rabbit } from "./Hole";
 import { learned } from "./learned";
@@ -114,7 +115,7 @@ function Caption({ seen, finished, onReplay, onExplore }: { seen: Node[]; finish
         <li className={`turn ${taught && round === 1 ? "on" : round > 1 ? "past" : ""}`}><b>Revises strategy</b><span>{round > 1 || taught?.status === "done" ? `${teacher.output!.lessons!.length} new rules, new team` : taught ? "Learning why" : "Only if all fail"}</span></li>
         <li className={finished ? "on good" : round > 1 ? "on" : ""}><b>Version {last}</b><span>{finished ? "1 idea survived" : round > 1 ? "Running" : "Not built yet"}</span></li>
       </ol>
-      <p className="real"><span>Replay of a real run</span><button onClick={onExplore}>Explore this lab</button>{finished && <button onClick={onReplay}>Play again</button>}</p>
+      <p className="real"><span>Replay of an earlier public demo lab</span><button onClick={onExplore}>Explore this lab</button>{finished && <button onClick={onReplay}>Play again</button>}</p>
       <p className="asked">“{run.question}”</p>
       <p className="now" key={line}>{line}</p>
       {finished ? <p className="idea">{finding.claim}</p> : <p className="tally">{seen.filter((n) => n.role !== "tool").length} agents, {countPapers(seen)} papers found</p>}
@@ -123,7 +124,7 @@ function Caption({ seen, finished, onReplay, onExplore }: { seen: Node[]; finish
   );
 }
 
-function Ask({ typed, onStart, big }: { typed: { text: string; note: string }; onStart: (topic: string) => void; big?: boolean }) {
+function Ask({ typed, onStart, onDirect, big }: { typed: { text: string; note: string }; onStart: (topic: string) => void; onDirect: () => void; big?: boolean }) {
   const [text, setText] = useState(typed.text), [note, setNote] = useState(typed.note);
   const input = useRef<HTMLInputElement>(null);
   const submit = (e: React.FormEvent) => {
@@ -134,10 +135,11 @@ function Ask({ typed, onStart, big }: { typed: { text: string; note: string }; o
   };
   return (
     <div className="asker">
-      <form onSubmit={submit}><input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={120} aria-label="Research topic or goal" placeholder="What are you curious about?" /><button>Dig in</button></form>
+      <form onSubmit={submit}><input ref={input} id={big ? "topic" : undefined} value={text} onChange={(e) => setText(e.target.value)} maxLength={120} aria-label="Research topic or goal" placeholder="What are you curious about?" /><button>Dig in</button></form>
       <p className="note" role="status">{note}</p>
       <div className="tries" role="group" aria-label="Editable example prompts"><span>Try</span>{EXAMPLES.map((x) => <button key={x} onClick={() => { setText(x); setNote(""); input.current?.focus(); }}>{x}</button>)}</div>
       {big && <div className="fields" role="group" aria-label="Pick a starting point"><span>Or</span>{FIELDS.map((f) => <button key={f} onClick={() => onStart(f)}>{f}</button>)}</div>}
+      <p className="direct"><button onClick={onDirect}>I already have a precise question</button></p>
     </div>
   );
 }
@@ -145,21 +147,35 @@ function Ask({ typed, onStart, big }: { typed: { text: string; note: string }; o
 // A stretch of the one tunnel. Each layer picks it up where the last one left it.
 const Tunnel = ({ from, to }: { from: number; to: number }) => <svg className="tunnel" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{["wall", "air"].map((c) => <path key={c} className={c} d={`M${from},-1C${from},${from === 50 ? 30 : 52} ${to},${from === 50 ? 22 : 48} ${to},101`} />)}</svg>;
 
-export function Home({ seen, finished, here, typed, labs, onStart, onExplore, onReplay }: { seen: Node[]; finished: boolean; here: number; typed: { text: string; note: string }; labs: ReactNode; onStart: (topic: string) => void; onExplore: () => void; onReplay: () => void }) {
+export function Home({ seen, finished, here, typed, labs, onStart, onDirect, onExplore, onReplay }: { seen: Node[]; finished: boolean; here: number; typed: { text: string; note: string }; labs: ReactNode; onStart: (topic: string) => void; onDirect: () => void; onExplore: () => void; onReplay: () => void }) {
   const searches = nodes.filter((n) => n.role === "tool");
   const test = sentences(finding.test);
+  const tryRun = () => { const t = document.getElementById("topic"); t?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); t?.focus({ preventScroll: true }); };
+  const fell = losers.map(failing).find(Boolean);
   return (
     <main className="cross">
       <section className="sky">
-        <header><span className="brand"><Rabbit />Rabbithole</span><nav>{here > 1 && <span className="here">{here} people here now</span>}<a href="#agents">Connect your agent</a><a href="#labs">Other labs</a></nav></header>
+        <header><span className="brand"><Rabbit />Rabbithole</span><nav>{here > 1 && <span className="here">{here} people here now</span>}<a href="#agents">Connect your agent</a><a href="#labs">Your runs</a></nav></header>
         <h1>Give your agent a research lab.</h1>
         <div className="pitch">
           <div>
-            <p className="lead">Rabbithole turns a research question into competing hypotheses, literature-based critiques and a practical next experiment. Its agents read real paper abstracts and try to knock down every idea against fixed checks. If none pass, it revises its research strategy and tries again. Try a run here today. API and MCP access for your agent is coming soon.</p>
-            <Ask typed={typed} onStart={onStart} big />
+            <p className="sub">Turn a question into competing hypotheses, evidence-backed critiques, and a practical next experiment.</p>
+            <div className="primary"><button className="cta" onClick={tryRun}>Try a research run</button><a className="cta alt" href="#agents">Connect your agent</a></div>
+            <p className="lead">Start with a topic, or hand over a precise question. You see the scope and spending cap before anything runs, and get back one private, structured report. Your agent can do the same through MCP or the API.</p>
+            <Ask typed={typed} onStart={onStart} onDirect={onDirect} big />
           </div>
           <Caption seen={seen} finished={finished} onReplay={onReplay} onExplore={onExplore} />
         </div>
+        <section className="get" aria-labelledby="get-title">
+          <h2 id="get-title">What you get back</h2>
+          <p className="from">One structured report per run. These excerpts come from an earlier public demo lab: “{run.question}”</p>
+          <ol>
+            <li><b>Competing hypotheses</b><span>{finding.tried} candidates across {last} cycles, each with its rationale and the closest prior work found. {finding.rivals!.length} failed review and stay in the report.</span><q>{finding.claim}</q></li>
+            <li><b>Critiques with sources</b><span>Every candidate is checked against criteria fixed before review: pass, fail or unknown, with the paper abstracts behind each judgement.</span>{fell && <q>{fell.note}</q>}</li>
+            <li><b>A next experiment</b><span>A proposed test with its baseline, measurements, confounds and what would prove it wrong. Proposed, never run.</span><q>{test.at(-1)}</q></li>
+          </ol>
+          <p className="fine">Every report also says what it could not check: it reads abstracts, not full texts; AI models do the reviewing; and “no match in our search” is not a novelty certificate.</p>
+        </section>
       </section>
       <section className="turf" aria-label="Replay of a real lab run">
         <svg className="grass" viewBox="0 0 1440 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10C120 2 200 16 340 10S560 3 700 9S900 16 1040 10S1280 3 1440 9V34H0z" /></svg>
@@ -231,18 +247,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer" id="agents">
         <Tunnel from={94} to={94} />
         <div className="in">
-          <div className="agents">
-            <div>
-              <p className="soon">Coming soon</p>
-              <h2>Connect your agent</h2>
-              <p>Your agent sends a question, its scope and a budget. Rabbithole runs the whole investigation and returns one structured report: the competing hypotheses, what passed review and what failed, the papers behind each judgement, what is still uncertain, and what to test next.</p>
-              <p className="fine">An HTTP API, a TypeScript SDK and an MCP server are in development. Every run will be private to your account, capped by your budget and cancellable. Today you can try the same research process on this page.</p>
-              <a className="follow" href="https://github.com/rohit661x/rabbithole-lab" target="_blank" rel="noreferrer">Follow the build on GitHub</a>
-            </div>
-            <ul className="tools-planned" aria-label="Planned MCP tools">
-              {[["rabbithole_start_research", "Start a bounded investigation"], ["rabbithole_get_run", "Check progress, limits and spend"], ["rabbithole_get_result", "Get the report and its sources"], ["rabbithole_cancel_run", "Stop a run"]].map(([n, d]) => <li key={n}><code>{n}</code><span>{d}</span></li>)}
-            </ul>
-          </div>
+          <Connect />
         </div>
       </section>
 
@@ -250,7 +255,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer l6" id="labs">
         <Tunnel from={26} to={26} />
         <div className="in">
-          <div className="again"><h2>Try a run on your question</h2><p className="say">Two quick questions narrow it down. Then you get a spec, and a research lab built for it.</p><Ask typed={{ text: "", note: "" }} onStart={onStart} /></div>
+          <div className="again"><h2>Try a research run</h2><p className="say">Start from a topic and answer up to two optional questions, or write a precise question yourself. You check the question, scope, sources and spending cap before the run starts.</p><Ask typed={{ text: "", note: "" }} onStart={onStart} onDirect={onDirect} /></div>
           <div className="labs">{labs}</div>
         </div>
       </section>

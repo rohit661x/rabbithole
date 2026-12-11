@@ -1,5 +1,6 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import saved from "./featured.json";
+import type { Prepared } from "./runlogic";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_KEY as string;
@@ -45,7 +46,7 @@ export async function loadMine() {
 }
 // A real finished run, saved with the page so the homepage replay starts at once instead of waiting on the database.
 export const featured = saved as unknown as { run: Run; nodes: Node[] };
-// A silent account, made only when a spec is written: one room shares an address, and sign-ups are limited.
+// A silent account, made only when a run is started or a key is created: one room shares an address, and sign-ups are limited.
 let joining: Promise<Session | null> | null = null;
 async function join() {
   try {
@@ -64,7 +65,8 @@ async function call<T>(body: unknown, token?: string): Promise<T> {
 }
 export type Turn = { q: string; a: string };
 export const narrow = (area: string, turns: Turn[]) => call<{ question: string; options: string[] }>({ action: "narrow", area, turns });
-export const writeSpec = async (area: string, turns: Turn[]) => (await call<{ run_id: string }>({ action: "spec", area, turns }, (await ensureUser())?.access_token)).run_id;
+// Compile the topic and any narrowing answers into a draft research request the visitor can edit.
+export const prepare = (area: string, turns: Turn[]) => call<Prepared>({ action: "prepare", area, turns });
 export const nudge = () => call({ action: "nudge" }).catch(() => {});
 export const openLab = (run_id: string) => call({ action: "open", run_id });
 

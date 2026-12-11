@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import { checkName, countPapers, featured, loadMine, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Home } from "./Home";
+import { RequestCard, RequestDraft } from "./Request";
+import { YourRuns } from "./Runs";
+import { RunPage } from "./RunPage";
+import { type Card, cardFromPrepared, newCard } from "./runlogic";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
 import { Feed, Stats, Trace } from "./Telemetry";
@@ -48,8 +52,13 @@ function LabPanel({ run, seen, version, note, onNew }: { run: Run; seen: Node[];
   );
 }
 
+const param = (k: string) => new URLSearchParams(location.search).get(k);
+const LEGACY_MINE = "Saved to this browser. Anyone with a lab's link can view these public demo labs.";
+
 function App() {
-  const [id, setId] = useState(() => new URLSearchParams(location.search).get("dig"));
+  const [id, setId] = useState(() => param("dig"));
+  const [runId, setRunId] = useState(() => param("run")); // a private research run
+  const [card, setCard] = useState<{ card: Card; labName?: string; key: number } | null>(null); // the editable request
   const [run, setRun] = useState<Run | null>(null);
   const [nodes, setNodes] = useState<Node[]>([]);
   const [allLabs, setAllLabs] = useState(false);
@@ -105,12 +114,15 @@ function App() {
     ch.on("postgres_changes", { event: "*", schema: "public", table: "runs" }, refresh)
       .on("presence", { event: "sync" }, () => setHere(Object.keys(ch.presenceState()).length))
       .subscribe((s) => { if (s === "SUBSCRIBED") ch.track({ at: Date.now() }); });
-    const back = () => setId(new URLSearchParams(location.search).get("dig"));
+    const back = () => { setId(param("dig")); setRunId(param("run")); setCard(null); setDraft(null); };
     addEventListener("popstate", back);
     return () => { clearTimeout(due); supabase.removeChannel(ch); removeEventListener("popstate", back); };
   }, []);
 
-  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setAllLabs(false); setNote(""); setDraft(null); setTyped({ text: "", note: "" }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setRunId(null); setCard(null); setAllLabs(false); setNote(""); setDraft(null); setTyped({ text: "", note: "" }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  const goRun = (rid: string) => { history.pushState(null, "", `?run=${encodeURIComponent(rid)}`); setRunId(rid); setId(null); setCard(null); setDraft(null); scrollTo(0, 0); };
+  const compose = (c: Card, labName?: string) => { if (location.search) history.pushState(null, "", location.pathname); setId(null); setRunId(null); setDraft(null); setCard({ card: c, labName, key: Date.now() }); scrollTo(0, 0); };
+  const direct = (seed = "") => compose(newCard({ question: seed }));
   const open = async () => {
     const rid = run!.id;
     setOpening(true); if (line !== rid) setNote("");
@@ -153,25 +165,44 @@ function App() {
   </div>;
 
   const begin = (topic: string) => { setDraft({ crumbs: [topic], writing: false }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  if (runId) return <RunPage key={runId} id={runId} onHome={() => go(null)} onNewRequest={direct} />;
+  if (card) return (
+    <main className="composing">
+      <section className="surface">
+        <header><button className="brand" onClick={() => go(null)}><Rabbit />Rabbithole</button></header>
+        <div className="ask">
+          <h1>{card.labName ? "Check your request" : "Ask it precisely"}</h1>
+          <p className="lede">{card.labName ? "This is everything the run will be held to. Edit the question, scope, sources and limits; nothing is spent until you start it." : "Write the question as you would hand it to a research assistant. Add scope to rule topics in or out, then set the spending cap."}</p>
+          <ul className="how">
+            <li>The lab proposes competing hypotheses and tries to knock each one down against review criteria it fixes before reviewing.</li>
+            <li>If none survive, it revises its strategy and runs another cycle, within your cap.</li>
+            <li>You get a private report: what passed, what failed, the sources, and a proposed next test.</li>
+          </ul>
+          <button className="quiet" onClick={() => go(null)}>Start over</button>
+        </div>
+      </section>
+      <section className="under"><div className="desk"><RequestCard key={card.key} initial={card.card} labName={card.labName} onStarted={goRun} /></div></section>
+    </main>
+  );
   if (!id && !draft) return (
-    <Home key={fresh} seen={seen} finished={finished} here={here} typed={typed} onStart={begin} onExplore={() => go(featured.run.id)} onReplay={() => setTake((t) => t + 1)}
-      labs={<>{list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}{list("Labs from the room", room, undefined, true)}</>} />
+    <Home key={fresh} seen={seen} finished={finished} here={here} typed={typed} onStart={begin} onDirect={() => direct()} onExplore={() => go(featured.run.id)} onReplay={() => setTake((t) => t + 1)}
+      labs={<><YourRuns onOpen={goRun} />{list("Your public demo labs (legacy)", mine, LEGACY_MINE)}{list("Public demo labs from the room", room, undefined, true)}</>} />
   );
   return (
     <main className={id ? "inside" : ""}>
       <section className="surface">
         <header><button className="brand" onClick={() => go(null)}><Rabbit />Rabbithole</button>{here > 1 && <span className="here">{here} people here now</span>}</header>
-        {!id ? <Start key={fresh} topic={draft!.crumbs[0]} onDraft={setDraft} onSpec={go} onBack={(text = "", note = "") => { setTyped({ text, note }); setDraft(null); setFresh((f) => f + 1); }} />
+        {!id ? <Start key={fresh} topic={draft!.crumbs[0]} onDraft={setDraft} onPrepared={(p) => compose(cardFromPrepared(p), p.lab_name || draft!.crumbs[0])} onDirect={direct} onBack={(text = "", note = "") => { setTyped({ text, note }); setDraft(null); setFresh((f) => f + 1); }} />
           : spec ? <div className="ask"><h1>Your spec is ready</h1><p className="lede">This is the whole lab: what it looks for, who is on the team and what counts as a pass. Open it and the agents start digging.</p><button className="open" disabled={opening} onClick={open}>{opening ? "Opening" : "Open the lab"}</button><p className="note" role="status">{note}</p><button className="quiet" onClick={() => go(null)}>Start over</button></div>
           : run?.lab ? <LabPanel run={run} seen={seen} version={version} note={note} onNew={() => go(null)} />
           : <div className="ask"><h1>{missing ? "This lab does not exist" : run?.status === "failed" ? "No lab for this one" : "Opening the lab"}</h1>{run?.error && <p className="lede">{run.error}</p>}{(missing || run) && <button className="new" onClick={() => go(null)}>Start another</button>}</div>}
         {!draft && (!spec || line === id) && <>
-          {list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}
-          {list("Labs from the room", room, undefined, true)}
+          {list("Your public demo labs (legacy)", mine, LEGACY_MINE)}
+          {list("Public demo labs from the room", room, undefined, true)}
         </>}
       </section>
       <section className="under">
-        {draft && !id ? <Spec lab={null} crumbs={draft.crumbs} writing={draft.writing} />
+        {draft && !id ? <div className="desk"><RequestDraft crumbs={draft.crumbs} writing={draft.writing} /></div>
           : spec ? <Spec lab={run.lab} crumbs={[]} cycles={run.max_cycles} />
           : run ? <>
             <div className="topsoil">
