@@ -10,7 +10,8 @@ export async function assemble(job: ClaimedJob, deps: Deps): Promise<void> {
   const f = fenceOf(job);
   const state = await deps.store.readState(job.run_id);
   const p = job.payload ?? {};
-  const stop_reason: StopReason = p.stop_reason ?? state.run.stop_requested ?? "internal_error";
+  // A cancel that arrived first wins: the run ends cancelled, so say why.
+  const stop_reason: StopReason = state.run.status === "cancelling" ? "user_cancelled" : p.stop_reason ?? state.run.stop_requested ?? "internal_error";
   const { report, terminal } = assembleReport({
     state,
     stop_reason,

@@ -209,7 +209,8 @@ export class FakeStore implements RunStore {
     const run = this.runs.get(run_id)!;
     if (this.terminal(run) || run.stop_requested) return;
     run.stop_requested = reason;
-    for (const j of this.jobs) if (j.run_id === run_id && j.status === "queued") j.status = "cancelled";
+    // A queued assemble is kept: it is the job that will publish the report (see the integration notes).
+    for (const j of this.jobs) if (j.run_id === run_id && j.status === "queued" && j.kind !== "assemble") j.status = "cancelled";
     this.enqueue(run_id, { key: "assemble", kind: "assemble", cycle: run.cycle, payload: { stop_reason: reason } });
   }
   /** Simulate a user cancel arriving from the API. */

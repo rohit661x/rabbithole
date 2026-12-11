@@ -296,3 +296,32 @@ test("a permanently failing plan asks the run to stop, so a report is still publ
   assert.deepEqual([run.status, run.stop_reason, run.report_completeness], ["failed", "provider_failure", "none"]);
   assert.deepEqual(reportProblems(store.lastReport()!.report), []);
 });
+
+test("a cancel that lands before assemble wins: cancelled, partial, the passed candidate still shown", async () => {
+  const { store, deps } = lab({ review: () => verdict(["pass", "pass", "pass", "pass"]) });
+  store.seedRun(request());
+  for (;;) { const [j] = await store.claim(1, 150); if (j.key === "assemble") { store.expire(j.id); break; } await runJob(j, deps); }
+  store.cancel(); // assemble is already queued (objective_met), so the cancel adds nothing new
+  await drain(store, deps);
+  const run = store.run(), r = store.lastReport()!.report;
+  assert.deepEqual([run.status, run.stop_reason, run.research_outcome, run.report_completeness], ["cancelled", "user_cancelled", "candidate_passed_checks", "partial"]);
+  assert.deepEqual(reportProblems(r), []);
+});
+
+test("a plan retried after its contract was saved keeps the frozen contract", async () => {
+  let calls = 0;
+  const { store, deps } = lab({ plan: () => ({ ...PLAN, criteria: PLAN.criteria.map((c) => ({ ...c, name: `${c.name} v${++calls}` })) }) });
+  store.seedRun(request());
+  const [first] = await store.claim(1, 150);
+  const saveStrategy = store.saveStrategy.bind(store);
+  store.saveStrategy = async () => false; // the lease was lost right after the contract was frozen
+  await runJob(first, deps);
+  store.saveStrategy = saveStrategy;
+  const frozen = store.contracts.get("run-1")!;
+  store.expire(first.id);
+  const [second] = await store.claim(1, 150);
+  await runJob(second, deps);
+  assert.equal(store.contracts.get("run-1")!.hash, frozen.hash);
+  assert.equal(store.job("plan").status, "done");
+  assert.ok(store.keys().includes("c1-explore-1"));
+});

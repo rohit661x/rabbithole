@@ -46,7 +46,7 @@ export function plan(job: ClaimedJob, deps: Deps): Promise<void> {
       .map((s) => ({ title: clip(s.title, 60), brief: clip(s.brief, 300), query: clip(s.query, 200), source: s.source }));
     if (!team.length) throw new Error("plan returned no usable specialists");
 
-    const contract: ContractDoc = {
+    const fresh: ContractDoc = {
       lab_name: clip(out.name, 60),
       mission: clip(out.mission, 300),
       interpreted: clip(out.interpreted, 400) || req.question,
@@ -56,8 +56,10 @@ export function plan(job: ClaimedJob, deps: Deps): Promise<void> {
       out_of_scope: req.constraints.out_of_scope.length ? req.constraints.out_of_scope : (out.out_of_scope ?? []).map((x) => clip(x, 160)).filter(Boolean).slice(0, 2),
       criteria: [K1, ...(out.criteria ?? []).filter((c) => clip(c.name, 60) && clip(c.question, 300)).slice(0, 3).map((c, i) => ({ id: `K${i + 2}`, name: clip(c.name, 60), question: clip(c.question, 300) }))],
     };
-    const hash = await sha256Hex(contract);
-    if (!await deps.store.saveContract(f, contract, hash)) return;
+    // The contract is frozen once: if an earlier attempt saved it but not the strategy, keep that contract.
+    const contract = saved ?? fresh;
+    const hash = state.contract?.hash ?? await sha256Hex(contract);
+    if (!saved && !await deps.store.saveContract(f, contract, hash)) return;
     if (!await deps.store.saveStrategy(f, 1, { team, lessons: [] }, null)) return;
     await deps.store.complete(f, {
       result: { lab_name: contract.lab_name, criteria: contract.criteria.map((c) => c.id), team: team.map((t) => t.title) },
