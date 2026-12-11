@@ -141,3 +141,69 @@ export function createSources(ctx: SourcesContext) {
 }
 
 export type Sources = ReturnType<typeof createSources>;
+
+// ---- The research worker's view: normalized records plus a retrieval record for every search. ----
+
+export interface SearchResult {
+  retrieval: Retrieval;
+  records: SourceRecord[];
+}
+
+/** What the research stages use to search. Tests pass a fake. */
+export interface SearchClient {
+  /** Papers, starting at `first` and never falling back outside `allowed`. */
+  papers(query: string, first: Source, allowed: readonly Source[]): Promise<SearchResult>;
+  /** Open datasets (DataCite). Discovery only. */
+  datasets(query: string): Promise<SearchResult>;
+}
+
+const PROVIDER: Record<string, SourceRecord["provider"]> = { arXiv: "arxiv", Crossref: "crossref", OpenAlex: "openalex", PubMed: "pubmed", DataCite: "datacite" };
+
+export function toRecord(p: Paper, kind: SourceRecord["kind"]): SourceRecord {
+  const abstract = p.abstract ?? "";
+  return {
+    key: p.key,
+    title: p.title,
+    year: p.year,
+    url: p.url,
+    doi: p.key.startsWith("doi:") ? p.key.slice(4) : null,
+    provider: PROVIDER[p.source] ?? "openalex",
+    kind,
+    access: abstract ? "abstract" : "metadata",
+    abstract,
+  };
+}
+
+/** Bind the adapters to the SearchClient interface. `now` stamps each retrieval. */
+export function createSearchClient(sources: Sources, now: () => Date = () => new Date()): SearchClient {
+  return {
+    async papers(query, first, allowed) {
+      const start = allowed.includes(first) ? first : allowed[0];
+      if (!start) {
+        return { records: [], retrieval: { provider: first, requested_provider: first, query, ok: false, count: 0, error: "no allowed source", at: now().toISOString() } };
+      }
+      const r = await sources.chain(query, start, allowed);
+      const records = r.papers.map((p) => toRecord(p, "paper"));
+      return {
+        records,
+        retrieval: {
+          provider: r.used,
+          requested_provider: start,
+          query: r.query,
+          ok: r.ok, // false only when every allowed index failed; true with count 0 means searched, nothing matched
+          count: records.length,
+          error: r.errors.length ? r.errors.join("; ").slice(0, 500) : null,
+          at: now().toISOString(),
+        },
+      };
+    },
+    async datasets(query) {
+      try {
+        const records = (await sources.datasets(query)).map((p) => toRecord(p, "dataset"));
+        return { records, retrieval: { provider: "datacite", requested_provider: "datacite", query, ok: true, count: records.length, error: null, at: now().toISOString() } };
+      } catch (e) {
+        return { records: [], retrieval: { provider: "datacite", requested_provider: "datacite", query, ok: false, count: 0, error: String(e instanceof Error ? e.message : e).slice(0, 500), at: now().toISOString() } };
+      }
+    },
+  };
+}
