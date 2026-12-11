@@ -34,8 +34,10 @@ export interface ModelClient {
   call<T = Json>(c: ModelCall): Promise<ModelResult<T>>;
 }
 
-/** Output caps per size, as the legacy engine used them. */
-export const MAX_OUTPUT_TOKENS: Record<ModelSize, number> = { small: 4000, big: 8000 };
+/** Output caps per size. */
+// Live runs (2026-12-10) peaked at 215 output tokens on small calls and 1,533 on big ones, reasoning included.
+// These caps keep at least 2.6x headroom; a cut-off answer fails as malformed JSON, is charged, and retries.
+export const MAX_OUTPUT_TOKENS: Record<ModelSize, number> = { small: 2000, big: 4000 };
 
 /**
  * A model call that did not produce usable output.
