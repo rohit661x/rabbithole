@@ -1,0 +1,8 @@
+{
+  "name": "@rabbithole/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Request, run, report and error contracts shared by every Rabbithole client and service.",
+  "exports": { ".": "./src/index.ts" }
+}
