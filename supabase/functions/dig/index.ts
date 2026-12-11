@@ -126,6 +126,16 @@ async function design(run_id: string | null, area: string, turns: Turn[]): Promi
   return { lab: { name: d.name, question: d.question.slice(0, 240), mission: d.mission, in_scope: d.in_scope.slice(0, 3), out_of_scope: d.out_of_scope.slice(0, 2), team: d.team.slice(0, 3), lessons: [], checks: [{ name: "No match in our search", question: "Is the claim missing from every paper our searches found?" }, ...d.checks.slice(0, 3)] } };
 }
 
+// The guided answers as a v1 request (packages/contracts ResearchRequest): question, context and scope only.
+// Budget and sources are left to the caller, so the website shows and accepts limits before paid work starts.
+function prepared(area: string, turns: Turn[], lab: Lab) {
+  const phrase = (x: string) => x.replace(/\s+/g, " ").trim().slice(0, 160);
+  const in_scope = lab.in_scope.map(phrase).filter(Boolean);
+  const out_of_scope = lab.out_of_scope.map(phrase).filter((x) => x && !in_scope.some((y) => y.toLowerCase() === x.toLowerCase()));
+  const context = [`Starting interest: ${area}`, ...turns.map((t) => `Asked: ${t.q} Chose: ${t.a}`), `Aim: ${lab.mission}`].join("\n").slice(0, 4000);
+  return { question: lab.question, context, constraints: { in_scope, out_of_scope } };
+}
+
 // Architect: design a bespoke lab, run it, and rebuild it after every cycle that fails.
 async function director(n: Node) {
   const st = n.state, q = n.brief, round = st.round ?? 1;
@@ -270,13 +280,19 @@ Deno.serve(async (req) => {
     : m.includes("DAILY_LIMIT") ? json({ error: "Today's labs are used up. You can still explore the finished ones." }, 429)
     : m.includes("ALREADY_OPEN") ? json({ ok: true }) : json({ error: "Could not open the lab. Try again." }, 500);
 
-  if (body.action === "narrow" || body.action === "spec") {
+  if (body.action === "narrow" || body.action === "spec" || body.action === "prepare") {
     const area = tidy(body.area, 160);
     const turns: Turn[] = (Array.isArray(body.turns) ? body.turns : []).slice(0, 3).map((t: Any) => ({ q: tidy(t?.q, 120), a: tidy(t?.a, 120) }));
     if (area.length < 3) return json({ error: "Name a research area first." }, 400);
-    if (!await must(db.rpc("take_call", { k: body.action, ceiling: body.action === "spec" ? 300 : 1200 }))) return json({ error: "Today's labs are used up. You can still explore the finished ones." }, 429);
+    const metered = body.action === "narrow" ? "narrow" : "spec"; // prepare runs the spec prompt, so it shares the spec allowance
+    if (!await must(db.rpc("take_call", { k: metered, ceiling: metered === "spec" ? 300 : 1200 }))) return json({ error: "Today's labs are used up. You can still explore the finished ones." }, 429);
     try {
       if (body.action === "narrow") return json(await narrow(area, turns));
+      if (body.action === "prepare") { // compile the guided answers into a v1 research request; creates no legacy run
+        const { lab, refusal } = await design(null, area, turns);
+        if (!lab) return json({ error: refusal }, 400);
+        return json({ request: prepared(area, turns, lab), lab_name: lab.name });
+      }
       const { lab, refusal } = await design(null, area, turns);
       if (!lab) return json({ error: refusal }, 400);
       const run = await must(db.from("runs").insert({ question: lab.question, status: "draft", lab }).select("id").single()) as Any;
