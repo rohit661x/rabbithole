@@ -27,7 +27,7 @@ test("sends a strict json_schema request to the big model and parses the reply w
   assert.equal(b.model, "big-m");
   assert.equal(b.instructions, "house rules");
   assert.equal(b.store, false);
-  assert.equal(b.max_output_tokens, 8000);
+  assert.equal(b.max_output_tokens, 4000);
   assert.deepEqual([b.text.format.type, b.text.format.strict], ["json_schema", true]);
 });
 
@@ -67,7 +67,7 @@ test("metered reserves the worst case, then settles to actual usage", async () =
   await m.call(CALL);
   const [l] = store.ledger;
   assert.equal(l.kind, "model");
-  assert.ok(l.micros > 8000 * 10, "reserved at least the output cap at the big price");
+  assert.ok(l.micros > 4000 * 10, "reserved at least the output cap at the big price");
   assert.equal(l.state, "settled");
   const u = store.run().usage;
   assert.equal(u.reserved_micros, 0);

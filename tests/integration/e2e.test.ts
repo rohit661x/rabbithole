@@ -147,13 +147,17 @@ test("cancelling mid-run admits no new paid work and ends cancelled with a publi
   assert.deepEqual(reportProblems(res.body.report), []);
 });
 
-test("a cap too small for the first call stops on budget_limit without spending anything", async () => {
-  const w = await world(() => verdict(["pass", "pass", "pass", "pass"]));
-  const id = (await w.call("POST", "/v1/runs", { question: QUESTION, budget: { max_cost_usd: "0.05" } })).body.run_id;
+test("the minimum cap stops on budget_limit, never exceeds the cap, and still publishes a valid report", async () => {
+  const w = await world(() => verdict(["fail", "pass", "pass", "pass"]));
+  const id = (await w.call("POST", "/v1/runs", { question: QUESTION, budget: { max_cost_usd: "0.05", max_cycles: 3 } })).body.run_id;
   await w.drain();
-  assert.equal(w.model.calls.length, 0);
   const run = (await w.call("GET", `/v1/runs/${id}`)).body;
   assert.equal(run.stop_reason, "budget_limit");
   assert.equal(run.status, "stopped");
-  assert.equal(run.usage.estimated_cost_usd, "0.00");
+  assert.ok(Number(run.usage.estimated_cost_usd) <= 0.05, `spent ${run.usage.estimated_cost_usd}`);
+  const [{ s }] = await w.db.sql<{ s: string }>("select coalesce(sum(coalesce(actual_micros, reserved_micros)), 0)::text s from research.usage where run_id = $1", [id]);
+  assert.ok(Number(s) <= 50_000, `ledger total ${s} micros`);
+  const res = await w.call("GET", `/v1/runs/${id}/result`);
+  assert.equal(res.status, 200);
+  assert.deepEqual(reportProblems(res.body.report), []);
 });
