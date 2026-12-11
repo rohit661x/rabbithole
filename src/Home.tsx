@@ -123,7 +123,7 @@ function Caption({ seen, finished, onReplay, onExplore }: { seen: Node[]; finish
   );
 }
 
-function Ask({ typed, onStart, big }: { typed: { text: string; note: string }; onStart: (topic: string) => void; big?: boolean }) {
+function Ask({ typed, onStart, onDirect, big }: { typed: { text: string; note: string }; onStart: (topic: string) => void; onDirect: () => void; big?: boolean }) {
   const [text, setText] = useState(typed.text), [note, setNote] = useState(typed.note);
   const input = useRef<HTMLInputElement>(null);
   const submit = (e: React.FormEvent) => {
@@ -134,10 +134,11 @@ function Ask({ typed, onStart, big }: { typed: { text: string; note: string }; o
   };
   return (
     <div className="asker">
-      <form onSubmit={submit}><input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={120} aria-label="Research topic or goal" placeholder="What are you curious about?" /><button>Dig in</button></form>
+      <form onSubmit={submit}><input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={120} id={big ? "topic" : undefined} aria-label="Research topic or goal" placeholder="What are you curious about?" /><button>Dig in</button></form>
       <p className="note" role="status">{note}</p>
       <div className="tries" role="group" aria-label="Editable example prompts"><span>Try</span>{EXAMPLES.map((x) => <button key={x} onClick={() => { setText(x); setNote(""); input.current?.focus(); }}>{x}</button>)}</div>
       {big && <div className="fields" role="group" aria-label="Pick a starting point"><span>Or</span>{FIELDS.map((f) => <button key={f} onClick={() => onStart(f)}>{f}</button>)}</div>}
+      <p className="direct"><button onClick={onDirect}>I already have a precise question</button></p>
     </div>
   );
 }
@@ -145,7 +146,7 @@ function Ask({ typed, onStart, big }: { typed: { text: string; note: string }; o
 // A stretch of the one tunnel. Each layer picks it up where the last one left it.
 const Tunnel = ({ from, to }: { from: number; to: number }) => <svg className="tunnel" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{["wall", "air"].map((c) => <path key={c} className={c} d={`M${from},-1C${from},${from === 50 ? 30 : 52} ${to},${from === 50 ? 22 : 48} ${to},101`} />)}</svg>;
 
-export function Home({ seen, finished, here, typed, labs, onStart, onExplore, onReplay }: { seen: Node[]; finished: boolean; here: number; typed: { text: string; note: string }; labs: ReactNode; onStart: (topic: string) => void; onExplore: () => void; onReplay: () => void }) {
+export function Home({ seen, finished, here, typed, labs, onStart, onDirect, onExplore, onReplay }: { seen: Node[]; finished: boolean; here: number; typed: { text: string; note: string }; labs: ReactNode; onStart: (topic: string) => void; onDirect: () => void; onExplore: () => void; onReplay: () => void }) {
   const searches = nodes.filter((n) => n.role === "tool");
   const test = sentences(finding.test);
   return (
@@ -156,7 +157,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
         <div className="pitch">
           <div>
             <p className="lead">Rabbithole turns a research question into competing hypotheses, literature-based critiques and a practical next experiment. Its agents read real paper abstracts and try to knock down every idea against fixed checks. If none pass, it revises its research strategy and tries again. Try a run here today. API and MCP access for your agent is coming soon.</p>
-            <Ask typed={typed} onStart={onStart} big />
+            <Ask typed={typed} onStart={onStart} onDirect={onDirect} big />
           </div>
           <Caption seen={seen} finished={finished} onReplay={onReplay} onExplore={onExplore} />
         </div>
@@ -250,7 +251,7 @@ export function Home({ seen, finished, here, typed, labs, onStart, onExplore, on
       <section className="layer l6" id="labs">
         <Tunnel from={26} to={26} />
         <div className="in">
-          <div className="again"><h2>Try a run on your question</h2><p className="say">Two quick questions narrow it down. Then you get a spec, and a research lab built for it.</p><Ask typed={{ text: "", note: "" }} onStart={onStart} /></div>
+          <div className="again"><h2>Try a run on your question</h2><p className="say">Two quick questions narrow it down. Then you get a spec, and a research lab built for it.</p><Ask typed={{ text: "", note: "" }} onStart={onStart} onDirect={onDirect} /></div>
           <div className="labs">{labs}</div>
         </div>
       </section>
