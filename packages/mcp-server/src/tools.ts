@@ -25,6 +25,12 @@ export interface ToolBackend {
   cancel(run_id: string): Promise<Outcome<RunView>>;
 }
 
+/** Sent to hosts in the initialize result by both servers. */
+export const MCP_INSTRUCTIONS =
+  "Rabbithole is a research lab you can call. Start a bounded run with rabbithole_start_research, poll rabbithole_get_run " +
+  "every few seconds until it finishes (usually a few minutes), then read rabbithole_get_result. Runs spend from the account's " +
+  "allowance; never start a duplicate run for the same question, reuse the idempotency_key instead.";
+
 export const TOOL_NAMES: ReadonlySet<string> = new Set(MCP_TOOLS.map((t) => t.name));
 
 /** tools/list payload: the shared definitions, verbatim. */

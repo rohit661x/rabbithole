@@ -3,18 +3,13 @@
 // response, notifications and responses get 202 with no body. Tool calls go straight to the
 // research service, the same functions the /v1 routes use.
 import { apiError, MCP_SERVER_INFO } from "../../../packages/contracts/src/index.ts";
-import { callTool, listTools, TOOL_NAMES, type ToolBackend } from "../../../packages/mcp-server/src/tools.ts";
+import { callTool, listTools, MCP_INSTRUCTIONS, TOOL_NAMES, type ToolBackend } from "../../../packages/mcp-server/src/tools.ts";
 import { CORS_HEADERS, json } from "../_shared/http/http.ts";
 import * as svc from "./service.ts";
 
 /** Newest first. Matches @modelcontextprotocol/sdk 1.32's supported list (minus the 2024-10-07 draft). */
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
-
-const INSTRUCTIONS =
-  "Rabbithole is a research lab you can call. Start a bounded run with rabbithole_start_research, poll rabbithole_get_run " +
-  "every few seconds until it finishes (usually a few minutes), then read rabbithole_get_result. Runs spend from the account's " +
-  "allowance; never start a duplicate run for the same question, reuse the idempotency_key instead.";
 
 // JSON-RPC error codes
 const PARSE_ERROR = -32700, INVALID_REQUEST = -32600, METHOD_NOT_FOUND = -32601, INVALID_PARAMS = -32602, INTERNAL_ERROR = -32603;
@@ -59,7 +54,7 @@ export async function handleMessage(msg: unknown, backend: ToolBackend): Promise
     case "initialize": {
       const asked = params.protocolVersion;
       const protocolVersion = typeof asked === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(asked) ? asked : LATEST_PROTOCOL_VERSION;
-      return rpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: MCP_SERVER_INFO, instructions: INSTRUCTIONS });
+      return rpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: MCP_SERVER_INFO, instructions: MCP_INSTRUCTIONS });
     }
     case "ping":
       return rpcResult(id, {});
