@@ -1,6 +1,8 @@
 // OpenAPI 3.1 description of research-api. This module is the source of truth: the function serves
 // it at /openapi.json, and docs/openapi.json is generated from it (tests/api/openapi.test.ts fails
-// if they drift; regenerate with `npm run build:openapi`). Enums come from the contracts.
+// if they drift). Regenerate with:
+//   node -e 'import("./supabase/functions/research-api/openapi.ts").then(m => process.stdout.write(JSON.stringify(m.OPENAPI, null, 2) + "\n"))' > docs/openapi.json
+// Enums come from the contracts.
 import {
   CLIENTS,
   COMPLETENESS,
