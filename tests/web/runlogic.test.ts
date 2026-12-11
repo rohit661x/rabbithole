@@ -141,7 +141,7 @@ test("events merge without duplicates, in cursor order", () => {
 });
 
 test("so far: counts searches, proposals and reviews from events", () => {
-  const s = soFar([ev(1), ev(2, "search.failed"), ev(3, "candidates.proposed", { count: 3 }), ev(4, "review.done", { passed: false }), ev(5, "review.done", { passed: true }), ev(6, "strategy.revised")]);
+  const s = soFar([ev(1), ev(2, "search.failed"), ev(3, "candidates.proposed", { candidates: [{ id: "C1.1" }, { id: "C1.2" }, { id: "C1.3" }] }), ev(4, "review.done", { status: "rejected" }), ev(5, "review.done", { status: "passed_checks" }), ev(6, "strategy.revised")]);
   assert.deepEqual(s, { searches: 1, failed: 1, proposed: 3, reviewed: 2, passed: 1, revisions: 1 });
 });
 

@@ -266,8 +266,8 @@ export function soFar(events: RunEvent[]) {
   const reviews = events.filter((e) => e.type === "review.done");
   return {
     searches: n("search.done"), failed: n("search.failed"),
-    proposed: events.filter((e) => e.type === "candidates.proposed").reduce((a, e) => a + (typeof e.data.count === "number" ? e.data.count : 0), 0),
-    reviewed: reviews.length, passed: reviews.filter((e) => e.data.passed === true).length, revisions: n("strategy.revised"),
+    proposed: events.filter((e) => e.type === "candidates.proposed").reduce((a, e) => a + (Array.isArray(e.data.candidates) ? e.data.candidates.length : typeof e.data.count === "number" ? e.data.count : 0), 0),
+    reviewed: reviews.length, passed: reviews.filter((e) => e.data.status === "passed_checks" || e.data.passed === true).length, revisions: n("strategy.revised"),
   };
 }
 
