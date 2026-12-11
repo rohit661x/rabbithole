@@ -90,7 +90,7 @@ export const OPENAPI = {
         summary: "List your workspace's runs, newest first",
         parameters: [
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
-          { name: "cursor", in: "query", schema: str, description: "next_cursor from the previous page (opaque)" },
+          { name: "cursor", in: "query", schema: { type: "string", format: "uuid" }, description: "next_cursor from the previous page" },
         ],
         responses: { "200": { description: "A page of runs", content: jsonBody(ref("RunList")) }, ...E400, ...E401 },
       },

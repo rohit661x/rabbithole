@@ -103,7 +103,7 @@ const ROUTES: Route[] = [
         const limit = intParam(url, "limit", 20, 1, 100);
         if (!limit.ok) return limit.res;
         const cursor = url.searchParams.get("cursor") || null;
-        if (cursor && cursor.length > 100) return fail("invalid_request", "cursor is not valid.");
+        if (cursor && !svc.UUID_RE.test(cursor)) return fail("invalid_request", "cursor must be the next_cursor from a previous page.");
         return send(await svc.listRuns(ctx, limit.value, cursor));
       },
     },

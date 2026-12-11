@@ -295,10 +295,19 @@ test("list is workspace-scoped and paginates with an opaque cursor", async () =>
   await start(call, { token: BOB_KEY });
   const p1 = await call("GET", `${P}/v1/runs?limit=2`);
   assert.deepEqual(p1.body.runs.map((r: any) => r.run_id), [ids[2], ids[1]]);
-  assert.ok(p1.body.next_cursor);
+  assert.equal(p1.body.next_cursor, ids[1], "the cursor is the last row's run id, as rh_list_runs expects");
   const p2 = await call("GET", `${P}/v1/runs?limit=2&cursor=${encodeURIComponent(p1.body.next_cursor)}`);
+  assert.equal(p2.status, 200);
   assert.deepEqual(p2.body.runs.map((r: any) => r.run_id), [ids[0]]);
   assert.equal(p2.body.next_cursor, null);
+  // A full last page still reports no further page.
+  const exact = await call("GET", `${P}/v1/runs?limit=3`);
+  assert.equal(exact.body.next_cursor, null);
+  for (const bad of ["2026-12-10T20:00:00.000Z", "nope", "'; drop table runs; --"]) {
+    const r = await call("GET", `${P}/v1/runs?cursor=${encodeURIComponent(bad)}`);
+    assert.equal(r.status, 400, bad);
+    assert.equal(r.body.error.code, "invalid_request");
+  }
   assert.equal((await call("GET", `${P}/v1/runs?limit=0`)).status, 400);
   assert.equal((await call("GET", `${P}/v1/runs?limit=abc`)).status, 400);
 });

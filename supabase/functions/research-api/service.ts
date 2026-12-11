@@ -152,11 +152,11 @@ export async function getResult(ctx: Ctx, run_id: string): Promise<Out<RunResult
 }
 
 export async function listRuns(ctx: Ctx, limit: number, cursor: string | null): Promise<Out<RunList>> {
-  // One extra row tells us whether another page exists. The cursor is the last row's created_at,
-  // passed to the store as `before`; clients treat it as opaque.
+  // One extra row tells us whether another page exists. The cursor is the last row's run id,
+  // passed to the store as `before` (rh_list_runs takes p_before as a run UUID); clients treat it as opaque.
   const rows = await ctx.deps.store.listRuns(ctx.workspace_id, { limit: limit + 1, before: cursor });
   const page = rows.slice(0, limit);
-  return ok({ runs: page.map(toListItem), next_cursor: rows.length > limit && page.length ? page[page.length - 1].created_at : null });
+  return ok({ runs: page.map(toListItem), next_cursor: rows.length > limit && page.length ? page[page.length - 1].id : null });
 }
 
 export async function listEvents(ctx: Ctx, run_id: string, after: number, limit: number): Promise<Out<EventPage>> {

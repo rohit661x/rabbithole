@@ -68,9 +68,12 @@ export class FakeStore implements RunStore {
     const r = this.runs.get(run_id);
     return r && r.workspace_id === workspace_id ? structuredClone(r) : null;
   }
+  /** Like rh_list_runs: `before` is a run id; rows created before that run, newest first. An unknown id matches nothing. */
   async listRuns(workspace_id: string, opts: { limit: number; before?: string | null }) {
+    const pivot = opts.before ? this.runs.get(opts.before) : null;
+    if (opts.before && (!pivot || pivot.workspace_id !== workspace_id)) return [];
     return [...this.runs.values()]
-      .filter((r) => r.workspace_id === workspace_id && (!opts.before || r.created_at < opts.before))
+      .filter((r) => r.workspace_id === workspace_id && (!pivot || r.created_at < pivot.created_at))
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
       .slice(0, opts.limit);
   }

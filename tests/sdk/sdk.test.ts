@@ -110,7 +110,7 @@ test("paths and query strings for get, result, markdown, events, list, cancel an
   assert.equal(await rh.runs.result(RUN, { format: "markdown" }), "# md");
   assert.equal(await rh.runs.markdown(RUN), "# md2");
   await rh.runs.events(RUN, { after: 7, limit: 50 });
-  await rh.runs.list({ limit: 5, cursor: "2026-12-10T20:00:00Z" });
+  await rh.runs.list({ limit: 5, cursor: RUN });
   await rh.runs.cancel(RUN);
   await rh.keys.create({ name: "ci" });
   await rh.keys.list();
@@ -121,7 +121,7 @@ test("paths and query strings for get, result, markdown, events, list, cancel an
     `GET /v1/runs/${RUN}/result?format=markdown`,
     `GET /v1/runs/${RUN}/report.md`,
     `GET /v1/runs/${RUN}/events?after=7&limit=50`,
-    "GET /v1/runs?limit=5&cursor=2026-12-10T20%3A00%3A00Z",
+    `GET /v1/runs?limit=5&cursor=${RUN}`,
     `POST /v1/runs/${RUN}/cancel`,
     "POST /v1/keys",
     "GET /v1/keys",
