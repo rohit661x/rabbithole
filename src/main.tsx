@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { checkName, countPapers, featured, loadMine, loadNodes, loadRecent, loadRun, type Node, nudge, openLab, type Run, supabase } from "./data";
 import { Hole, Rabbit } from "./Hole";
 import { Home } from "./Home";
+import { RunPage } from "./RunPage";
 import { Spec } from "./Spec";
 import { type Draft, Start } from "./Start";
 import { Feed, Stats, Trace } from "./Telemetry";
@@ -48,8 +49,11 @@ function LabPanel({ run, seen, version, note, onNew }: { run: Run; seen: Node[];
   );
 }
 
+const param = (k: string) => new URLSearchParams(location.search).get(k);
+
 function App() {
-  const [id, setId] = useState(() => new URLSearchParams(location.search).get("dig"));
+  const [id, setId] = useState(() => param("dig"));
+  const [runId, setRunId] = useState(() => param("run")); // a private research run
   const [run, setRun] = useState<Run | null>(null);
   const [nodes, setNodes] = useState<Node[]>([]);
   const [allLabs, setAllLabs] = useState(false);
@@ -105,12 +109,12 @@ function App() {
     ch.on("postgres_changes", { event: "*", schema: "public", table: "runs" }, refresh)
       .on("presence", { event: "sync" }, () => setHere(Object.keys(ch.presenceState()).length))
       .subscribe((s) => { if (s === "SUBSCRIBED") ch.track({ at: Date.now() }); });
-    const back = () => setId(new URLSearchParams(location.search).get("dig"));
+    const back = () => { setId(param("dig")); setRunId(param("run")); };
     addEventListener("popstate", back);
     return () => { clearTimeout(due); supabase.removeChannel(ch); removeEventListener("popstate", back); };
   }, []);
 
-  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setAllLabs(false); setNote(""); setDraft(null); setTyped({ text: "", note: "" }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  const go = (next: string | null) => { history.pushState(null, "", next ? `?dig=${next}` : location.pathname); setId(next); setRunId(null); setAllLabs(false); setNote(""); setDraft(null); setTyped({ text: "", note: "" }); setFresh((f) => f + 1); scrollTo(0, 0); };
   const open = async () => {
     const rid = run!.id;
     setOpening(true); if (line !== rid) setNote("");
@@ -153,6 +157,7 @@ function App() {
   </div>;
 
   const begin = (topic: string) => { setDraft({ crumbs: [topic], writing: false }); setFresh((f) => f + 1); scrollTo(0, 0); };
+  if (runId) return <RunPage key={runId} id={runId} onHome={() => go(null)} onNewRequest={() => go(null)} />;
   if (!id && !draft) return (
     <Home key={fresh} seen={seen} finished={finished} here={here} typed={typed} onStart={begin} onExplore={() => go(featured.run.id)} onReplay={() => setTake((t) => t + 1)}
       labs={<>{list("Your labs", mine, "Saved to this browser. Anyone with a lab's link can view it.")}{list("Labs from the room", room, undefined, true)}</>} />
