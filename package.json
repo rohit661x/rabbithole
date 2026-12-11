@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "check-access": "node --env-file=.env.production.local scripts/check-access.mjs",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "check:deno": "DENO_NO_PACKAGE_JSON=1 npx -y deno check --no-lock supabase/functions/*/index.ts"
+    "check:deno": "DENO_NO_PACKAGE_JSON=1 npx -y deno check --no-lock supabase/functions/*/index.ts",
+    "build:sdk": "node packages/sdk-typescript/build.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
