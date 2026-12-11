@@ -4,14 +4,14 @@
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (provided by Supabase), RH_WORKER_SECRET (wakes the
 // worker), optional RH_WEB_URL (links.web), optional RH_API_URL (public base for links).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { createSupabaseStore } from "../_shared/execution/supabase_store.ts";
+import { supabaseStore } from "../_shared/execution/supabase_store.ts";
 import { handle } from "./router.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const auth = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const store = createSupabaseStore();
+const store = supabaseStore();
 
 // deno-lint-ignore no-explicit-any
 const edge = (globalThis as any).EdgeRuntime as { waitUntil?: (p: Promise<unknown>) => void } | undefined;
